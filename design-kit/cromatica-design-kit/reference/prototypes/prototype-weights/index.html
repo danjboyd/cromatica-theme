@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cromatica weight and numerals</title>
+<meta name="claude:search" content="A side-by-side comparison for the Cromatica desktop theme set in Alegreya Sans: sculpted buttons, segmented groups and window titles drawn in medium weight beside the same controls in bold, then file sizes, dates, a table and a paragraph set with lining figures beside old-style figures. A type specimen and decision board.">
+<style>
+@font-face{font-family:"Alegreya Sans";font-weight:400;font-display:block;src:url(fonts/alegreya-sans-latin-400-normal.woff2) format("woff2")}
+@font-face{font-family:"Alegreya Sans";font-weight:500;font-display:block;src:url(fonts/alegreya-sans-latin-500-normal.woff2) format("woff2")}
+@font-face{font-family:"Alegreya Sans";font-weight:700;font-display:block;src:url(fonts/alegreya-sans-latin-700-normal.woff2) format("woff2")}
+:root{color-scheme:light;--desk:#6F7E7A;--ink:#172C30;--chrome:#E9E4D7;--paper:#F8F7F2}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--desk);color:#FFFDF6;font:17px/1.5 "Alegreya Sans",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{max-width:1180px;margin:0 auto;padding:28px 18px 8px}
+h1{font-size:40px;line-height:1.05;margin:0 0 8px;font-weight:700}
+.top p{margin:0;max-width:62ch;color:rgba(255,253,246,.84)}
+h2{font-size:28px;line-height:1.1;margin:0 0 4px;font-weight:700}
+.sec{max-width:1180px;margin:0 auto;padding:18px 18px 30px}
+.sec>p{margin:0 0 16px;color:rgba(255,253,246,.82);max-width:66ch}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px}
+.pane{background:var(--chrome);color:var(--ink);border-radius:6px;box-shadow:0 0 0 1px rgba(23,44,48,.32),0 12px 30px rgba(10,20,20,.3);overflow:hidden}
+.pane>h3{margin:0;padding:12px 18px;font-size:19px;font-weight:700;background:#F3EEE3;border-bottom:1px solid rgba(23,44,48,.12);display:flex;justify-content:space-between;align-items:baseline}
+.pane>h3 span{font-weight:400;font-size:15px;opacity:.65}
+.in{padding:18px}
+</style>
+<header class="top">
+  <h1>Weight and numerals</h1>
+  <p>Everything is Alegreya Sans, bundled with the page. The left pane of each pair uses medium (500) wherever the theme had semibold; the right pane uses bold (700). Hover any button to see its hover state.</p>
+</header>
+
+<style>
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-bottom:14px}
+.cv{position:relative;display:inline-block;cursor:default}
+.cv canvas{position:absolute;pointer-events:none}
+.hdr{position:relative;height:60px;background:linear-gradient(#EFEADF,#E6E0D2);border-bottom:1px solid rgba(23,44,48,.13);margin:-18px -18px 18px}
+.hdr svg{position:absolute;left:0;top:0}
+.idt{position:absolute;left:18px;top:8px;color:#FFFDF6;font-size:26px;line-height:1.1;text-shadow:0 1px 1px rgba(0,0,0,.18)}
+.idt small{display:block;font-weight:400;font-size:14px;opacity:.88}
+.card{background:#FFFEFB;border-radius:5px;box-shadow:0 0 0 1px rgba(23,44,48,.12);overflow:hidden;margin-top:4px}
+.ct{display:flex;height:54px;background:linear-gradient(#F3EEE3,#E9E3D5)}
+.ct b{display:flex;align-items:center;gap:10px;padding:0 60px 0 20px;color:#FFFDF6;font-size:23px;border-radius:0 4px 52px 0/0 4px 100% 0;background:linear-gradient(#1F7485,#195D6C 55%,#154954)}
+.ct b small{font-size:15px;font-weight:400;opacity:.86}
+.trow{display:grid;grid-template-columns:minmax(0,1fr) 110px;padding:9px 18px;border-top:1px solid rgba(23,44,48,.07);font-size:17px}
+.trow.h{font-size:15.5px;background:#E3ECEC;color:#16444F;border:0}
+.menu{margin-top:14px;background:#FBF8F1;border:1px solid rgba(23,44,48,.16);border-radius:3px;box-shadow:0 12px 26px rgba(16,24,22,.18);padding:6px 0;max-width:300px}
+.menu div{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 14px 0 16px;font-size:16px}
+.menu .on{background:linear-gradient(#4F7B37,#3E6528 55%,#31501F);color:#FFFDF6;border-radius:0 3px 22px 0/0 3px 100% 0;margin-right:24px}
+.menu small{opacity:.55;font-size:14px}
+</style>
+<section class="sec">
+  <h2>Buttons, groups and titles</h2>
+  <p>Labels on coloured planes, the identity plane, a card title, column headers and the selected app-menu item: every place the spec called for semibold.</p>
+  <div class="cols" id="wcols"></div>
+</section>
+
+<style>
+.paper{background:var(--paper);color:var(--ink);padding:30px 0 44px}
+.paper .sec>p{color:rgba(23,44,48,.75)}
+.paper h2{color:var(--ink)}
+.lnum{font-variant-numeric:lining-nums tabular-nums}
+.onum{font-variant-numeric:oldstyle-nums proportional-nums}
+.list .r{display:grid;grid-template-columns:minmax(0,1fr) 84px 96px;padding:8px 18px;border-top:1px solid rgba(23,44,48,.07);font-size:16.5px}
+.list .r span:nth-child(2){text-align:right;padding-right:14px;color:rgba(23,44,48,.66)}
+.list .r span:nth-child(3){color:rgba(23,44,48,.66)}
+.list .h span{color:inherit!important}.list .h{background:linear-gradient(#4F7B37,#3E6528 55%,#31501F);color:#FFFDF6;font-weight:500;font-size:15.5px;border:0}
+.prose{padding:16px 18px 4px;font-size:17px;line-height:1.55}
+.prose p{margin:0 0 12px}
+.stat{display:flex;justify-content:space-between;padding:10px 18px;background:var(--chrome);font-size:15px;color:rgba(23,44,48,.72);border-top:1px solid rgba(23,44,48,.12)}
+.big{display:flex;gap:28px;padding:16px 18px;font-size:34px;line-height:1}
+.big small{display:block;font-size:14px;color:rgba(23,44,48,.6);margin-top:6px}
+</style>
+<section class="paper">
+  <div class="sec">
+    <h2>Numbers</h2>
+    <p>Left: lining figures, all the same height and width, so columns line up. Right: Alegreya's old-style figures, which rise and fall like lowercase letters and vary in width.</p>
+    <div class="cols" id="ncols"></div>
+  </div>
+</section>
+
+<script src="render.js"></script>
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const W={med:500,bold:700};
+const BTN=[['petrol','Save changes'],['cinnabar','New project'],['olive','Export'],['aubergine','Share'],['saffron','Review'],['ivory','Cancel']];
+const GRP=[[{fam:'petrol',label:'Table',st:'selected'},{fam:'ivory',label:'List'}],[{fam:'ivory',label:'Overview',st:'selected'},{fam:'ivory',label:'Notes'},{fam:'ivory',label:'History'}]];
+const mctx=document.createElement('canvas').getContext('2d');
+const tw=(s,px,w)=>{mctx.font=fontStr(px,w);return mctx.measureText(s).width};
+
+function btn(el,fam,label,wt,H=34){
+  const w=Math.max(Math.round(H*2.4),Math.ceil(tw(label,14,wt))+2*Math.max(16,H*.48)),m=6;
+  const box=document.createElement('span');box.className='cv';box.style.width=w+'px';box.style.height=H+'px';
+  const cv=document.createElement('canvas');cv.style.left=cv.style.top=-m+'px';box.appendChild(cv);
+  const r=st=>{const o=P.weight;P.weight=wt;paint(cv,w,H,m,1,(c,k)=>drawButton(c,k,{W:w,H,fam,st,label,model:'C',fontPx:14}));P.weight=o};
+  box.onpointerenter=()=>r('hover');box.onpointerleave=()=>r('normal');box.onpointerdown=()=>r('pressed');box.onpointerup=()=>r('hover');
+  r('normal');el.appendChild(box);
+}
+function grp(el,regs,wt,H=34){
+  const pad=16,lean=Math.min(P.seamA*H,18);
+  const ws=regs.map((g,i)=>Math.ceil(tw(g.label,14,g.st==='selected'||g.fam!=='ivory'?wt:400))+2*pad+(i>0?lean*.9:0)+(i<regs.length-1?lean*.3:0));
+  const seams=[];let x=0;ws.forEach((w,i)=>{x+=w;if(i<ws.length-1)seams.push(x)});
+  const m=6,box=document.createElement('span');box.className='cv';box.style.width=x+'px';box.style.height=H+'px';
+  const cv=document.createElement('canvas');cv.style.left=cv.style.top=-m+'px';box.appendChild(cv);
+  const regions=regs.map(g=>({fam:g.st==='selected'&&g.fam==='ivory'?'petrol':g.fam,label:g.label,st:g.st||'normal',align:'center',weight:g.st==='selected'||g.fam!=='ivory'?wt:400}));
+  const o=P.weight;P.weight=wt;paint(cv,x,H,m,1,(c,k)=>drawGroup(c,k,{W:x,H,model:'C',seams,regions,fontPx:14}));P.weight=o;
+  el.appendChild(box);
+}
+function pane(key){
+  const wt=W[key],p=document.createElement('div');p.className='pane';p.style.setProperty('--w',wt);
+  p.innerHTML=`<h3>${key==='med'?'Medium':'Bold'}<span>weight ${wt}</span></h3><div class="in">
+   <div class="hdr"><svg width="250" height="60" viewBox="0 0 250 60" aria-hidden="true"><defs><linearGradient id="g${key}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4F7B37"/><stop offset=".55" stop-color="#3E6528"/><stop offset="1" stop-color="#31501F"/></linearGradient></defs><path d="M0 0H232C232 22 164 38 164 60H0Z" fill="url(#g${key})"/></svg><div class="idt" style="font-weight:${wt}">Observatory<small>Workspace, 24 records</small></div></div>
+   <div class="row b1"></div><div class="row g1"></div>
+   <div class="card"><div class="ct"><b style="font-weight:${wt}">Projects <small>8 of 24</small></b></div>
+     <div class="trow h" style="font-weight:${wt}"><span>Project</span><span>Updated</span></div>
+     <div class="trow"><span>Observatory North</span><span>Dec 16</span></div>
+     <div class="trow"><span>Greenhouse</span><span>Dec 15</span></div></div>
+   <div class="menu"><div>File<small>›</small></div><div class="on" style="font-weight:${wt}">Edit<small style="opacity:.85">›</small></div><div>View<small>›</small></div><div style="font-weight:${wt}">Quit<small style="font-weight:400">Ctrl+Q</small></div></div>
+  </div>`;
+  const b=p.querySelector('.b1');BTN.forEach(([f,l])=>btn(b,f,l,wt));
+  const g=p.querySelector('.g1');GRP.forEach(r=>grp(g,r,wt));
+  return p;
+}
+const FILES=[['Household budget.ods','48 KB','Dec 17'],['Printer setup.pdf','1.2 MB','Oct 8'],['Invoice 4417.pdf','88 KB','Sep 19'],['Scan 0031.png','2.4 MB','11:41'],['Taxes 2026','16 items','Today'],['Notes.txt','907 bytes','Mar 30']];
+function npane(cls,name,sub){
+  const p=document.createElement('div');p.className='pane '+cls;
+  p.innerHTML=`<h3>${name}<span>${sub}</span></h3>
+  <div class="list"><div class="r h"><span>Name</span><span>Size</span><span>Modified</span></div>${FILES.map(f=>`<div class="r">${f.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`).join('')}</div>
+  <div class="big"><div>214 GB<small>free of 1 TB</small></div><div>68%<small>review progress</small></div><div>2026<small>year</small></div></div>
+  <div class="prose"><p>Moved 3 items to Trash. 1,284 files (18.6 GB) were copied to homelab in 4 minutes 27 seconds; 12 were skipped because a newer version already existed.</p><p>Version 1.0, revised 18 December 2026. Call 214-555-0190 for help.</p></div>
+  <div class="stat"><span>10 items, 45.6 kB selected</span><span>Page 3 of 14</span></div>`;
+  return p;
+}
+Promise.all([400,500,700].map(w=>document.fonts.load(`${w} 16px "Alegreya Sans"`))).catch(()=>{}).finally(()=>{
+  const wc=document.getElementById('wcols');wc.append(pane('med'),pane('bold'));
+  document.getElementById('ncols').append(npane('lnum','Lining','tabular figures'),npane('onum','Old-style','Alegreya default'));
+});
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cromatica starter: Ledgerbook (example)</title>
+<link rel="stylesheet" href="cromatica.css">
+<style>
+  /* page around the windows, not part of Cromatica */
+  body { margin: 0; padding: 32px; background: #B9C7CB; display: grid; gap: 32px; }
+  body[data-appearance="dark"] { background: #0E1213; }
+  .switch-row { display: flex; gap: 12px; align-items: center; color: var(--ink); }
+  .demo { width: 1120px; height: 700px; }
+  .main { flex: 1; display: flex; min-height: 0; }
+  .content { flex: 1; padding: 16px; background: var(--canvas); display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .form { display: grid; grid-template-columns: 130px 1fr; gap: 10px 16px; padding: 16px 20px; align-items: center; }
+  .form label { color: var(--ink-2); }
+  .actions { display: flex; gap: 12px; justify-content: flex-end; padding: 0 20px 16px; }
+  .icon { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .back { position: relative; }
+  .back .demo { width: 760px; height: 420px; }
+</style>
+</head>
+<!-- The app is made up: a "data" app, so its identity family is olive
+     (APP-01). Its content family is then petrol (LAY-03). -->
+<body class="cro">
+  <div class="switch-row">
+    <button class="cro-btn" onclick="document.body.dataset.appearance = document.body.dataset.appearance === 'dark' ? '' : 'dark'">Light / dark</button>
+    <span>An example built only from cromatica.css: edit freely. The second window shows the inactive treatment.</span>
+  </div>
+
+  <div class="cro-window demo" data-family="olive">
+    <header class="cro-header">
+      <div class="cro-identity" data-family="olive">
+        <div class="title">Ledgerbook</div>
+        <div class="subtitle">Accounts, 6 entries</div>
+      </div>
+      <div class="cro-search" style="width: 260px">
+        <svg viewBox="0 0 16 16"><path d="M7 2.5a4.5 4.5 0 1 0 .01 0M10.3 10.3 13.5 13.5"/></svg>
+        <input class="cro-field" placeholder="Search entries">
+      </div>
+      <button class="cro-tool"><svg class="icon" viewBox="0 0 16 16"><path d="M2.5 3h11l-4.2 5.2v4.8l-2.6 1.3V8.2z"/></svg>Filter</button>
+      <button class="cro-btn primary" style="margin-left: 12px">New entry</button>
+      <div class="cro-triad">
+        <span class="min"><svg viewBox="0 0 16 16"><path d="M4 10.5h8"/></svg></span>
+        <span class="max"><svg viewBox="0 0 16 16"><path d="M3.5 7.8C3.5 5.2 5.2 3.5 7.8 3.5H12.5V8.2C12.5 10.8 10.8 12.5 8.2 12.5H3.5Z"/></svg></span>
+        <span class="close"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></span>
+      </div>
+    </header>
+
+    <div class="main">
+      <nav class="cro-sidebar">
+        <h3>Ledger</h3>
+        <div class="cro-nav selected" data-family="petrol"><span class="cro-tile" data-family="petrol"><svg viewBox="0 0 16 16"><path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01"/></svg></span>All entries<span class="count">6</span></div>
+        <div class="cro-nav"><span class="cro-tile" data-family="saffron"><svg viewBox="0 0 16 16"><path d="M8 2.5a5.5 5.5 0 1 0 .01 0M8 5v3.2l2.2 1.3"/></svg></span>Due soon<span class="count">2</span></div>
+        <div class="cro-nav"><span class="cro-tile" data-family="aubergine"><svg viewBox="0 0 16 16"><path d="M2.5 3h11v3h-11zM3.5 6v7.5h9V6M6.5 8.5h3"/></svg></span>Archived</div>
+        <h3>Options</h3>
+        <div class="cro-nav" style="font-size: 16px">Reconcile daily <span style="margin-left:auto" class="cro-switch on"></span></div>
+      </nav>
+
+      <section class="content">
+        <div class="cro-card" data-family="petrol">
+          <div class="cro-cardhead">
+            <div class="cro-titleplane" data-family="petrol">Entries <span class="count">6 of 6</span></div>
+            <div class="cro-commands">
+              <button class="cro-btn">Export</button>
+              <div class="cro-segments"><button class="on">Table</button><button>Cards</button></div>
+            </div>
+          </div>
+          <table class="cro-table">
+            <thead class="neutral"><tr><th>Entry</th><th>Owner</th><th>Status</th><th style="text-align:right">Amount</th></tr></thead>
+            <tbody>
+              <tr class="selected"><td>Harbour lease</td><td>R. Vitali</td><td><span class="cro-pill" data-family="saffron">In review</span></td><td class="num">4 200.00</td></tr>
+              <tr><td>North depot power</td><td>M. Chen</td><td><span class="cro-pill" data-family="olive">Active</span></td><td class="num">1 318.40</td></tr>
+              <tr><td>Survey contract</td><td>A. Russo</td><td><span class="cro-pill" data-family="aubergine">Draft</span></td><td class="num">9 870.00</td></tr>
+              <tr><td>Fleet insurance</td><td>S. Patel</td><td><span class="cro-pill" data-family="cinnabar">Blocked</span></td><td class="num">2 455.15</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="cro-card">
+          <div class="cro-cardhead detail">
+            <div class="cro-titleplane" data-family="petrol">Harbour lease</div>
+            <div class="cro-commands" style="color: var(--ink-2); font-size: 15px">Lease</div>
+          </div>
+          <div class="form">
+            <label>Owner</label><div class="cro-popup" style="width: 240px; justify-self: start"><span class="value">R. Vitali</span><span class="opener"></span></div>
+            <label>Reference</label><input class="cro-field" readonly value="LB-2026-0412">
+            <label></label><label style="color: var(--ink)"><span class="cro-check on"></span>Notify the owner</label>
+          </div>
+          <div class="actions"><button class="cro-btn">Cancel</button><button class="cro-btn suggested">Save changes</button></div>
+        </div>
+      </section>
+    </div>
+    <footer class="cro-statusbar">6 entries<span style="margin-left:auto">Budget used</span>
+      <span class="cro-storage"><span data-family="olive" style="width:58%"></span><span data-family="saffron" style="width:14%"></span></span></footer>
+  </div>
+
+  <!-- the same app, inactive (INA-01): muted, flat, ink labels, ivory close -->
+  <div class="back">
+    <div class="cro-window demo inactive" data-family="olive">
+      <header class="cro-header">
+        <div class="cro-identity" data-family="olive"><div class="title">Ledgerbook</div><div class="subtitle">Archive</div></div>
+        <div class="cro-triad">
+          <span class="min"><svg viewBox="0 0 16 16"><path d="M4 10.5h8"/></svg></span>
+          <span class="max"><svg viewBox="0 0 16 16"><path d="M3.5 7.8C3.5 5.2 5.2 3.5 7.8 3.5H12.5V8.2C12.5 10.8 10.8 12.5 8.2 12.5H3.5Z"/></svg></span>
+          <span class="close"><svg viewBox="0 0 16 16"><path d="M4.5 4.5l7 7M11.5 4.5l-7 7"/></svg></span>
+        </div>
+      </header>
+      <div class="main">
+        <nav class="cro-sidebar"><h3>Ledger</h3><div class="cro-nav selected" data-family="aubergine"><span class="cro-tile" data-family="aubergine"></span>Archived</div></nav>
+        <section class="content">
+          <div class="cro-card"><div class="cro-cardhead"><div class="cro-titleplane" data-family="petrol">Archived <span class="count">12</span></div></div>
+            <table class="cro-table"><tbody><tr class="selected"><td>Old depot lease</td><td><span class="cro-pill" data-family="petrol">Complete</span></td></tr></tbody></table></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

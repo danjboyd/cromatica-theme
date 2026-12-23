@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cromatica menu stress test</title>
+<meta name="claude:search" content="A stress test comparing two designs for the Cromatica desktop theme's app menu: a horizontal strip of junction tabs with a More overflow, and a two-column menu with top-level menus stacked on the left. Five scenarios cover 5, 9 and 14 menus, German labels and a narrow window, with live cascades, scrolling and keyboard navigation.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#172C30;--muted:#4D5E60;--ground:#E4E1D8}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.5 "Source Sans 3",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid #163E45;outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1290px;margin:0 auto;padding:36px 24px 14px}
+h1{font-size:clamp(32px,4.5vw,46px);font-weight:600;line-height:1.05;margin:0}
+header p{max-width:70ch;color:var(--muted);margin:10px 0 0}
+.scen{display:flex;flex-wrap:wrap;gap:6px;margin-top:18px}
+.scen button{border:0;background:#F4F1EA;padding:8px 14px;min-height:44px;border-radius:3px 3px 12px 3px/3px 3px 100% 3px;cursor:pointer;box-shadow:0 0 0 1px rgba(23,44,48,.12)}
+.scen button[aria-pressed=true]{background:var(--petrol-plane);color:#FFFDF6;font-weight:600;box-shadow:none}
+</style>
+<header>
+  <h1>Menu stress test</h1>
+  <p>Both app-menu concepts, live, as they drop from the identity plane. Each scenario stresses the menu a different way. Hover or click the menus, or click inside one and use the arrow keys. Right opens a cascade or moves on, Left goes back, and Enter chooses.</p>
+  <div class="scen" role="group" aria-label="Scenario" id="scen"></div>
+</header>
+
+<style>
+main{max-width:1290px;margin:0 auto;padding:6px 24px 30px}
+.note{max-width:80ch;margin:0 0 16px}
+.duo{display:grid;grid-template-columns:repeat(2,600px);gap:24px;overflow-x:auto;padding-bottom:6px}
+.col h2{font-size:21px;font-weight:600;margin:0 0 8px;line-height:1.2}
+.screen{position:relative;width:600px;height:620px;background:#8F9B97;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(23,44,48,.25)}
+.metric{font-size:15px;margin:10px 0 0;min-height:24px}
+.out{font-size:14px;color:var(--muted);min-height:21px;margin:2px 0 0}
+/* window slice */
+.wslice{position:absolute;top:0;height:600px;background:#FFFEFB;border-radius:0 0 6px 6px;box-shadow:0 0 0 1px rgba(23,44,48,.3),0 18px 40px rgba(16,24,22,.3);overflow:hidden}
+.whd{position:relative;height:60px;background:linear-gradient(#EFEADF,#E6E0D2);box-shadow:inset 0 -1px 0 rgba(23,44,48,.12)}
+.whd svg{position:absolute;left:0;top:0}
+.wt{position:absolute;left:18px;top:0;height:60px;display:flex;align-items:center;color:#FFFDF6;font-size:21px;font-weight:600}
+.wt b{display:flex;align-items:center;gap:8px}.wt .up{display:grid;transform:rotate(180deg);opacity:.9}
+.tri{position:absolute;right:14px;top:15px}
+.wbody{padding:28px 26px;display:grid;gap:14px}.ln{height:10px;border-radius:2px;background:#ECE8DE}
+.cb{position:relative;border:0;padding:0;background:none;flex:none;cursor:default}
+.cb canvas,.grp canvas{position:absolute;pointer-events:none}
+.grp{position:relative;flex:none;cursor:default}
+.grp .hid{position:absolute;top:0;height:100%;opacity:0;pointer-events:none;border:0;padding:0}
+.grp .hid:focus-visible{outline:none}
+/* menu surfaces */
+.mA,.mB,.mp.cascade{position:absolute;background:#FBF8F1;border:1px solid rgba(23,44,48,.16);box-shadow:0 12px 26px rgba(16,24,22,.26);font-size:14px;color:var(--ink);z-index:5}
+.mA,.mB{top:60px;border-top:0;border-radius:0 0 4px 4px}
+.mA{padding:10px 0 4px}
+.mA .mtabs{margin:0 12px 8px}
+.mp.cascade{border-radius:3px;padding:4px 0;z-index:6}
+.mp.cascade.flip{box-shadow:-8px 12px 26px rgba(16,24,22,.26)}
+.ml{list-style:none;margin:0;padding:0;outline:none;overflow:auto;min-width:220px}
+.ml li,.rail li{height:30px;display:grid;grid-template-columns:24px 1fr auto;align-items:center;padding:0 14px 0 6px;white-space:nowrap;cursor:default}
+.ml li.act,.rail li.act:not(.sel){background:#D3E7E3}
+.ml .ck{color:var(--petrol);display:grid}
+.ml .kb,.rail .kb{color:rgba(23,44,48,.5);padding-left:28px;font-size:12.5px;display:grid;justify-items:end}
+.ml li.hs .kb{color:rgba(23,44,48,.62)}
+.ml li.cmd .lb,.rail li.cmd .lb{font-weight:600}
+.ml li.sep,.rail li.sep{height:9px;display:block;position:relative;padding:0}
+.ml li.sep::after,.rail li.sep::after{content:"";position:absolute;left:0;right:0;top:4px;border-top:1px solid rgba(23,44,48,.12)}
+.ml li.sep.foot{height:13px}.ml li.sep.foot::after{top:6px;border-top:2px solid rgba(23,44,48,.14)}
+.mB{display:grid;grid-template-columns:auto minmax(220px,auto);padding:6px 0 6px}
+.rail{list-style:none;margin:0;padding:0 10px 0 0;outline:none;overflow:auto;border-right:1px solid rgba(23,44,48,.1);min-width:150px}
+.rail li{grid-template-columns:1fr auto;padding:0 12px 0 16px;font-weight:400}
+.pf-petrol{background:var(--petrol-plane)}
+.rail li.sel{color:#FFFDF6;font-weight:600;border-radius:0 3px 22px 0/0 3px 100% 0;box-shadow:inset 0 1px 0 rgba(255,246,226,.26)}
+.rail li.sel .kb{color:rgba(255,253,246,.85)}
+.rail li.sel.act{filter:brightness(1.08)}
+.rail:focus-visible li.act{box-shadow:inset 0 0 0 1.5px #163E45}.rail:focus-visible li.sel.act{box-shadow:inset 0 0 0 2px #FFFDF6}
+.ml:focus-visible li.act{box-shadow:inset 0 0 0 1.5px #163E45}
+.list .ml{padding-left:4px}
+</style>
+<main>
+  <p class="note" id="note"></p>
+  <div class="duo">
+    <section class="col" aria-labelledby="hA"><h2 id="hA">Strip with More</h2><div class="screen" id="sA"></div><p class="metric" id="mA"></p><p class="out" id="oA" aria-live="polite"></p></section>
+    <section class="col" aria-labelledby="hB"><h2 id="hB">Two columns</h2><div class="screen" id="sB"></div><p class="metric" id="mB"></p><p class="out" id="oB" aria-live="polite"></p></section>
+  </div>
+</main>
+
+<style>
+.ver{background:#F8F7F2}
+.ver div{max-width:1290px;margin:0 auto;padding:28px 24px 48px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px}
+.ver h2{font-size:20px;font-weight:600;margin:0 0 6px}
+.ver ul{margin:0;padding-left:20px}.ver li{margin:5px 0}
+@media(max-width:900px){.ver div{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section class="ver" aria-label="How to read each concept">
+  <div>
+    <div><h2>Strip with More</h2><ul>
+      <li>Tabs are measured with the real font. The strip is capped at 480pt or the window width minus 24pt, whichever is smaller.</li>
+      <li>When the tabs don't fit, the last one becomes More, which lists the remaining menus as cascades. Left and Right still walk every menu in order.</li>
+      <li>Top-level commands such as Hide and Quit sit in a footer below every list.</li>
+    </ul></div>
+    <div><h2>Two columns</h2><ul>
+      <li>Top-level menus stack down the left. The selected one is a petrol plane with a sweeping end, the same shape as the selected place in Files.</li>
+      <li>The column grows downward, not sideways, and scrolls past 372pt. Commands sit at the foot of the column.</li>
+      <li>Up and Down choose a menu, Right enters its items, and Left returns.</li>
+    </ul></div>
+  </div>
+</section>
+
+<script src="render.js"></script>
+<script src="kit.js"></script>
+<script src="data.js"></script>
+<script src="menus.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const scen = $('scen');
+scen.innerHTML = SCENARIOS.map((s, i) => `<button type="button" data-i="${i}" aria-pressed="${i === 0}">${s.name}</button>`).join('');
+function show(i) {
+  const sc = SCENARIOS[i];
+  scen.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', +b.dataset.i === i));
+  $('note').textContent = sc.note;
+  for (const k of ['A', 'B']) { $('s' + k).innerHTML = ''; $('o' + k).textContent = ''; $('m' + k).textContent = ''; }
+  const x = sc.win < 600 ? 600 - sc.win - 8 : 0; // the narrow window sits near the screen's right edge
+  MENUS.buildStrip($('sA'), sc, x, $('oA'), $('mA'));
+  MENUS.buildRail($('sB'), sc, x, $('oB'), $('mB'));
+  try { history.replaceState(null, '', '#' + sc.id); } catch (e) { }
+}
+scen.addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(+b.dataset.i); });
+const start = Math.max(0, SCENARIOS.findIndex(s => '#' + s.id === location.hash));
+document.fonts.load('400 14px "Source Sans 3"').catch(() => { }).finally(() => show(start));
+addEventListener('hashchange', () => { const i = SCENARIOS.findIndex(s => '#' + s.id === location.hash); if (i >= 0) show(i); });
+}
+</script>
+</body>
+</html>

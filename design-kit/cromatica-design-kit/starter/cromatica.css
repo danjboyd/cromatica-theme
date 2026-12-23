@@ -1,0 +1,321 @@
+/* cromatica.css: an HTML starting point for Cromatica mockups.
+ *
+ * Values come from spec/cromatica-tokens.json and SPEC.md v1.1, plus the
+ * theme's dark colour lists (theme commit 6b1118c). It is a mockup aid,
+ * not the theme: when this file and SPEC.md disagree, SPEC.md wins.
+ *
+ * Use:
+ *   <link rel="stylesheet" href="cromatica.css">
+ *   <body class="cro">                         light
+ *   <body class="cro" data-appearance="dark">  dark
+ *   On .cro-window: data-family="petrol|olive|aubergine|saffron" for the
+ *   identity, and class "inactive" for an inactive window (INA-01).
+ * See example.html for every part in use.
+ */
+
+@font-face { font-family: "Cromatica Sans"; font-weight: 400; src: url("../fonts/CromaticaSans-Regular.ttf"); }
+@font-face { font-family: "Cromatica Sans"; font-weight: 500; src: url("../fonts/CromaticaSans-Medium.ttf"); }
+@font-face { font-family: "Cromatica Sans"; font-weight: 400; font-style: italic; src: url("../fonts/CromaticaSans-Italic.ttf"); }
+
+/* ---- tokens: light (TOK-01..05) ------------------------------------- */
+.cro {
+  /* family planes: top, mid (55%), bottom; label (TOK-05 normal) */
+  --petrol-t: #1F7182; --petrol-m: #195D6C; --petrol-b: #164E5B;
+  --cinnabar-t: #C0301A; --cinnabar-m: #A42314; --cinnabar-b: #901E11;
+  --saffron-t: #DD9904; --saffron-m: #CD8502; --saffron-b: #B57302; --saffron-label: #FFFDF6;
+  --olive-t: #4E7A36; --olive-m: #3E6528; --olive-b: #345522;
+  --aubergine-t: #6C4566; --aubergine-m: #623E5B; --aubergine-b: #54354E;
+  --neutral-t: #F9F1E5; --neutral-m: #F2E6D5; --neutral-b: #E6D9C5; --neutral-label: #172C30; /* ivory */
+  /* hover and pressed (TOK-05) */
+  --petrol-ht: #388FA0; --petrol-hm: #489CAB; --petrol-hb: #397D89;
+  --cinnabar-ht: #E14627; --cinnabar-hm: #EA4C26; --cinnabar-hb: #C43E20;
+  --neutral-ht: #FFFFF5; --neutral-hm: #FFFEF2; --neutral-hb: #F6ECDC;
+  --neutral-pt: #CEC0AC; --neutral-pm: #D9CEBD; --neutral-pb: #DDD3C4;
+  /* muted, for inactive windows (TOK-06f) */
+  --petrol-muted: #7E9A9D; --cinnabar-muted: #C78473; --saffron-muted: #D7B07F;
+  --olive-muted: #8B9E7A; --aubergine-muted: #9E8893;
+
+  /* neutrals (TOK-02) */
+  --chrome: #E9E4D7;
+  --header-t: #EFEADF; --header-b: #E6E0D2;
+  --canvas: #F8F7F2; --content: #FFFEFB; --editor: #FFFFFF;
+  --sidebar-t: #DDE4DB; --sidebar-b: #D6DED4;
+  --inspector: #F3F0E8;
+  --cardhead-t: #F3EEE3; --cardhead-b: #E9E3D5;
+  --tablehead: #F4F1EA;
+  --menu: #FBF8F1; --track: #E4DDCD;
+  --row: rgba(23,44,48,.065); --rule: rgba(23,44,48,.13); --frame: rgba(23,44,48,.32);
+  --field-border: rgba(23,44,48,.24);
+
+  /* content and meaning (TOK-03, TOK-04) */
+  --ink: #172C30; --ink-2: rgba(23,44,48,.66); --ink-3: rgba(23,44,48,.52);
+  --ink-heading: rgba(23,44,48,.62); --ink-status: rgba(23,44,48,.72);
+  --ink-disabled: rgba(23,44,48,.40);
+  --on: #FFFDF6; --link: #195D6C;
+  --sel: #C9E3DF; --sel-inactive: #E1E3DD; --hot: #D3E7E3; --hover-fill: rgba(25,93,108,.10);
+  --focus: #163E45; --error: #A42314;
+
+  /* effects (TOK-07) */
+  --drop: 0 1.7px 2.8px rgba(59,48,36,.32);
+  --inset-family: inset 0 1px 0 rgba(255,255,255,.26), inset 0 -1px 0 rgba(0,0,0,.18);
+  --inset-neutral: inset 0 1px 0 rgba(255,255,255,.70), inset 0 -1px 0 rgba(0,0,0,.10);
+  --pressed-occlusion: inset 0 1.1px 2.4px rgba(0,0,0,.30);
+  --label-shadow: 0 .5px .9px rgba(0,0,0,.22);
+  --menu-shadow: 0 12px 26px rgba(16,24,22,.26);
+  --window-shadow: 0 0 0 1px rgba(23,44,48,.32), 0 26px 60px rgba(16,24,22,.36), 0 2px 6px rgba(16,24,22,.20);
+
+  font-family: "Cromatica Sans", "Alegreya Sans", "Source Sans 3", sans-serif;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-size: 16px; font-weight: 400; color: var(--ink);
+}
+
+/* ---- tokens: dark (TOK-12, as the theme ships it) -------------------- */
+.cro[data-appearance="dark"] {
+  --petrol-t: #2E7D8E; --petrol-m: #276878; --petrol-b: #235966;
+  --cinnabar-t: #CE3F28; --cinnabar-m: #B23222; --cinnabar-b: #9D2C1E;
+  --saffron-t: #F1AC2F; --saffron-m: #E1982B; --saffron-b: #C98527; --saffron-label: #172C30;
+  --olive-t: #4E7A36; --olive-m: #3E6528; --olive-b: #345522;
+  --aubergine-t: #785072; --aubergine-m: #6E4966; --aubergine-b: #5F4059;
+  /* graphite neutral buttons: ivory never appears on dark */
+  --neutral-t: #434D4F; --neutral-m: #3A4345; --neutral-b: #323A3C; --neutral-label: #E9EEEA;
+  --neutral-ht: #505B5D; --neutral-hm: #475053; --neutral-hb: #3F4749;
+  --neutral-pt: #2E3638; --neutral-pm: #343D3F; --neutral-pb: #3A4345;
+  --petrol-ht: #006B7C; --petrol-hm: #1C7886; --petrol-hb: #0D5A66;
+  --cinnabar-ht: #CB2F0C; --cinnabar-hm: #D43607; --cinnabar-hb: #AF2804;
+
+  --chrome: #22292A;
+  --header-t: #2A3233; --header-b: #232A2B;
+  --canvas: #1B2122; --content: #161B1C; --editor: #161B1C;
+  --sidebar-t: #1F2826; --sidebar-b: #1C2423;
+  --inspector: #1F2526;
+  --cardhead-t: #262E2F; --cardhead-b: #232A2B;
+  --tablehead: #1F2526;
+  --menu: #283031; --track: #2E3536;
+  --row: rgba(233,238,234,.06); --rule: #2A3133; --frame: rgba(0,0,0,.55);
+  --field-border: #3A4446;
+
+  --ink: #E9EEEA; --ink-2: rgba(233,238,234,.66); --ink-3: rgba(233,238,234,.52);
+  --ink-heading: rgba(233,238,234,.62); --ink-status: rgba(233,238,234,.72);
+  --ink-disabled: rgba(233,238,234,.40);
+  --link: #7FC3CD;
+  --sel: #2D5257; --sel-inactive: #30373A; --hot: #33585D; --hover-fill: rgba(120,190,200,.35);
+  --focus: #9ED3DA;
+
+  --drop: 0 1.7px 2.8px rgba(0,0,0,.45);
+  --inset-neutral: inset 0 1px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.25);
+  --window-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 26px 60px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.4);
+}
+
+/* family selector: sets --f-* from a family name */
+[data-family="petrol"]    { --f-t: var(--petrol-t); --f-m: var(--petrol-m); --f-b: var(--petrol-b); --f-label: var(--on); --f-muted: var(--petrol-muted); }
+[data-family="cinnabar"]  { --f-t: var(--cinnabar-t); --f-m: var(--cinnabar-m); --f-b: var(--cinnabar-b); --f-label: var(--on); --f-muted: var(--cinnabar-muted); }
+[data-family="saffron"]   { --f-t: var(--saffron-t); --f-m: var(--saffron-m); --f-b: var(--saffron-b); --f-label: var(--saffron-label); --f-muted: var(--saffron-muted); }
+[data-family="olive"]     { --f-t: var(--olive-t); --f-m: var(--olive-m); --f-b: var(--olive-b); --f-label: var(--on); --f-muted: var(--olive-muted); }
+[data-family="aubergine"] { --f-t: var(--aubergine-t); --f-m: var(--aubergine-m); --f-b: var(--aubergine-b); --f-label: var(--on); --f-muted: var(--aubergine-muted); }
+
+/* the satin plane (SUR-01/02): one vertical gradient, fine edges */
+.cro-plane {
+  background: linear-gradient(180deg, var(--f-t) 0%, var(--f-m) 55%, var(--f-b) 100%);
+  color: var(--f-label);
+  box-shadow: var(--inset-family);
+}
+.cro-plane, .cro-plane * { text-shadow: var(--label-shadow); }
+[data-family="saffron"].cro-plane, [data-family="saffron"].cro-plane * { text-shadow: none; }
+
+/* ---- window (WIN-01) ------------------------------------------------- */
+.cro-window {
+  background: var(--chrome); border-radius: 6px; overflow: hidden;
+  box-shadow: var(--window-shadow); display: flex; flex-direction: column;
+}
+.cro-header {
+  height: 60px; flex: none; display: flex; align-items: center; gap: 12px;
+  background: linear-gradient(180deg, var(--header-t), var(--header-b));
+  box-shadow: inset 0 -1px 0 var(--rule); padding-right: 14px; position: relative;
+}
+/* WIN-02 identity plane: full height, trailing edge one S-curve leaning
+   down-left: M 0 0 H (idW+34) C (idW+34) 22, (idW-34) 38, (idW-34) 60 H 0 Z,
+   idW = max(130, title advance at 26/500 + 70). CSS path() takes no
+   variables, so this is idW = 170; for another width, override width and
+   clip-path with the numbers worked out (example.html shows how). */
+.cro-identity {
+  align-self: stretch; flex: none; width: 204px;
+  display: flex; flex-direction: column; justify-content: center; padding-left: 20px;
+  background: linear-gradient(160deg, var(--f-t) 0%, var(--f-m) 55%, var(--f-b) 100%);
+  color: var(--f-label); cursor: default;
+  clip-path: path("M 0 0 H 204 C 204 22, 136 38, 136 60 H 0 Z");
+}
+.cro-identity .title { font-size: 26px; font-weight: 500; line-height: 1.05; text-shadow: 0 1px 1px rgba(0,0,0,.18); }
+.cro-identity .title::after { content: ""; display: inline-block; width: 8px; height: 8px; margin-left: 9px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-5px) rotate(45deg); }
+.cro-identity .subtitle { font-size: 15px; opacity: .86; margin-top: 2px; }
+
+/* WIN-04 junction triad: minimise, maximise, close as one group */
+.cro-triad { margin-left: auto; display: flex; height: 30px; filter: drop-shadow(0 1.7px 1.4px rgba(59,48,36,.30)); }
+.cro-triad span { display: grid; place-items: center; height: 30px; color: var(--neutral-label);
+  background: linear-gradient(180deg, var(--neutral-t), var(--neutral-m) 55%, var(--neutral-b)); }
+.cro-triad .min { width: 42px; border-radius: 17px 0 0 2px / 17px 0 0 2px; }
+.cro-triad .max { width: 42px; }
+.cro-triad .close { width: 50px; border-radius: 0 2px 15px 0 / 0 2px 14px 0; color: var(--on);
+  background: linear-gradient(180deg, var(--cinnabar-t), var(--cinnabar-m) 55%, var(--cinnabar-b)); }
+.cro-triad span + span { clip-path: polygon(7px 0, 100% 0, 100% 100%, 0 100%); margin-left: -6px; }
+.cro-triad svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- buttons (GEO-01, CMP-01..05) --------------------------------------
+   The silhouette for H = 34: top-left (min(.62H,.30W), min(.56H,.45W)),
+   bottom-right (min(.50H,.30W), min(.48H,.45W)), others min(2.2, W/4, H/4).
+   For other heights, scale the four radii with H. */
+.cro-btn {
+  --h: 34px;
+  height: var(--h); min-width: 82px; padding: 0 18px; border: 0;
+  font: inherit; font-weight: 500; font-size: 16px; cursor: default;
+  border-radius: 21px 2.2px 17px 2.2px / 19px 2.2px 16.3px 2.2px;
+  background: linear-gradient(180deg, var(--neutral-t), var(--neutral-m) 55%, var(--neutral-b));
+  color: var(--neutral-label);
+  box-shadow: var(--inset-neutral), var(--drop);
+}
+.cro-btn:hover { background: linear-gradient(180deg, var(--neutral-ht), var(--neutral-hm) 55%, var(--neutral-hb)); }
+.cro-btn:active { background: linear-gradient(180deg, var(--neutral-pt), var(--neutral-pm) 55%, var(--neutral-pb)); box-shadow: var(--pressed-occlusion); }
+.cro-btn.primary, .cro-btn.destructive { color: var(--on); text-shadow: var(--label-shadow);
+  background: linear-gradient(180deg, var(--cinnabar-t), var(--cinnabar-m) 55%, var(--cinnabar-b));
+  box-shadow: var(--inset-family), var(--drop); }
+.cro-btn.primary:hover, .cro-btn.destructive:hover { background: linear-gradient(180deg, var(--cinnabar-ht), var(--cinnabar-hm) 55%, var(--cinnabar-hb)); }
+.cro-btn.suggested { color: var(--on); text-shadow: var(--label-shadow);
+  background: linear-gradient(180deg, var(--petrol-t), var(--petrol-m) 55%, var(--petrol-b));
+  box-shadow: var(--inset-family), var(--drop); }
+.cro-btn:disabled { opacity: .55; box-shadow: none; }
+.cro-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+/* header tool: flat until hovered (CMP-04) */
+.cro-tool { height: 34px; padding: 0 10px; border: 0; border-radius: 3px; background: transparent;
+  font: inherit; color: var(--ink); display: inline-flex; align-items: center; gap: 6px; }
+.cro-tool:hover { background: var(--hover-fill); }
+.cro-tool.checked { background: var(--sel); }
+
+/* ---- fields (CMP-13, CMP-15) ----------------------------------------- */
+.cro-field { height: 32px; border-radius: 3px; border: 1px solid var(--field-border); padding: 0 10px;
+  background: var(--editor); color: var(--ink); font: inherit; font-size: 16px;
+  box-shadow: inset 0 1px 2px rgba(23,44,48,.10); }
+.cro-field:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
+.cro-field[readonly] { background: var(--canvas); border-color: rgba(23,44,48,.12); box-shadow: none; }
+.cro-field.invalid { border: 1.5px solid var(--error); }
+.cro-search { position: relative; }
+.cro-search .cro-field { height: 34px; padding-left: 34px; width: 100%; box-sizing: border-box; }
+.cro-search svg { position: absolute; left: 10px; top: 9px; width: 16px; height: 16px; fill: none;
+  stroke: var(--ink-2); stroke-width: 1.5; stroke-linecap: round; }
+
+/* ---- dropdown (CMP-10): ivory value region + 38 pt petrol opener,
+   joined by the S-seam (GEO-03, a = min(.4H,18)) ------------------------ */
+.cro-popup { --h: 32px; position: relative; height: var(--h); display: inline-flex; min-width: 160px;
+  border-radius: 20px 2.2px 16px 2.2px / 18px 2.2px 15.4px 2.2px; overflow: hidden; box-shadow: var(--drop); }
+.cro-popup .value { flex: 1; display: flex; align-items: center; padding: 0 30px 0 12px; color: var(--neutral-label);
+  background: linear-gradient(180deg, var(--neutral-t), var(--neutral-m) 55%, var(--neutral-b)); }
+.cro-popup .opener { position: absolute; right: 0; top: 0; bottom: 0; width: 52px;
+  background: linear-gradient(180deg, var(--petrol-t), var(--petrol-m) 55%, var(--petrol-b));
+  /* the seam: from (m+a,0) down to (m-a,H), a = 12.8 at H 32, m 26 */
+  clip-path: path("M 26.8 0 C 26.8 10.6, 1.2 21.4, 1.2 32 L 52 32 L 52 0 Z");
+  display: grid; place-items: center; padding-left: 14px; box-sizing: border-box; color: var(--on); }
+.cro-popup .opener::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 0 1.7px 1.7px 0;
+  transform: translateY(-2px) rotate(45deg); }
+
+/* ---- sidebar (CMP-32) ------------------------------------------------ */
+.cro-sidebar { width: 224px; flex: none; padding: 8px 0;
+  background: linear-gradient(90deg, var(--sidebar-t), var(--sidebar-b)); box-shadow: inset -1px 0 0 var(--rule); }
+.cro-sidebar h3 { font-size: 15px; font-weight: 500; color: var(--ink-heading); margin: 18px 18px 6px; }
+.cro-nav { height: 40px; display: flex; align-items: center; gap: 12px; padding: 0 18px; font-size: 17px;
+  width: calc(100% - 10px); box-sizing: border-box; }
+.cro-nav:hover { background: rgba(255,255,255,.45); }
+.cro-nav .count { margin-left: auto; font-size: 14px; color: var(--ink-3); }
+.cro-nav.selected { border-radius: 0 3px 30px 0 / 0 3px 100% 0; font-weight: 500;
+  background: linear-gradient(180deg, var(--f-t), var(--f-m) 55%, var(--f-b)); color: var(--f-label);
+  box-shadow: var(--inset-family); text-shadow: var(--label-shadow); }
+.cro-nav.selected .count { color: inherit; opacity: .85; }
+.cro-nav.selected .cro-tile { background: rgba(255,250,236,.22); box-shadow: 0 0 0 1px rgba(255,250,236,.30); }
+
+/* ---- kind and place tiles (CMP-31) ------------------------------------ */
+.cro-tile { width: 26px; height: 24px; flex: none; display: grid; place-items: center; color: var(--on);
+  border-radius: 2px 2px 9px 2px / 2px 2px 100% 2px;
+  background: linear-gradient(180deg, var(--f-t), var(--f-m) 55%, var(--f-b)); }
+.cro-tile.small { width: 22px; height: 20px; border-radius: 2px 2px 7px 2px / 2px 2px 100% 2px; }
+.cro-tile svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---- cards and title planes (CMP-33, CMP-34) -------------------------- */
+.cro-card { background: var(--content); border-radius: 5px; overflow: hidden;
+  box-shadow: 0 0 0 1px rgba(23,44,48,.14), 0 2px 6px rgba(40,30,20,.08); }
+.cro-cardhead { position: relative; height: 54px; display: flex; align-items: center;
+  background: linear-gradient(180deg, var(--cardhead-t), var(--cardhead-b)); box-shadow: inset 0 -1px 0 var(--rule); }
+.cro-cardhead.detail { height: 48px; }
+/* the title plane: the coloured top edge of its card, in the CONTENT
+   family (LAY-03), never the identity colour; it overlaps the command plane */
+.cro-titleplane { align-self: stretch; display: flex; align-items: center; gap: 10px; padding: 0 62px 0 20px;
+  border-radius: 0 4px 52px 0 / 0 4px 100% 0; font-size: 25px; font-weight: 500;
+  background: linear-gradient(180deg, var(--f-t), var(--f-m) 55%, var(--f-b)); color: var(--f-label);
+  box-shadow: var(--inset-family), 3px 0 4px rgba(40,30,20,.18); text-shadow: var(--label-shadow); z-index: 1; }
+.cro-cardhead.detail .cro-titleplane { min-width: 330px; box-sizing: border-box; }
+.cro-titleplane .count { font-size: 16px; font-weight: 400; opacity: .85; }
+.cro-commands { margin-left: auto; display: flex; gap: 12px; align-items: center; padding-right: 14px; }
+.cro-box-title { font-size: 15px; font-weight: 500; color: var(--ink-heading); margin: 0 0 6px; }
+.cro-box { border: 1px solid rgba(23,44,48,.14); border-radius: 3px; background: var(--content); }
+
+/* ---- table (CMP-26) ----------------------------------------------------- */
+.cro-table { width: 100%; border-collapse: collapse; background: var(--content); }
+.cro-table thead th { height: 36px; text-align: left; padding: 0 12px; font-size: 15.5px; font-weight: 500; }
+/* family header when the table is a place's main content; else neutral */
+.cro-table thead.family th { background: linear-gradient(180deg, var(--f-t), var(--f-m) 55%, var(--f-b));
+  color: var(--f-label); text-shadow: var(--label-shadow); }
+.cro-table thead.neutral th { background: var(--tablehead); color: var(--ink-2); box-shadow: inset 0 -1px 0 var(--rule); }
+.cro-table td { height: 38px; padding: 0 12px; border-bottom: 1px solid var(--row); }
+.cro-table td.num { text-align: right; }
+.cro-table tbody tr:hover td { background: var(--row); }
+.cro-table tbody tr.selected td { background: var(--sel); }
+.cro-window.inactive .cro-table tbody tr.selected td { background: var(--sel-inactive); }
+
+/* ---- status pill (CMP-30): flat, never pressable ---------------------- */
+.cro-pill { display: inline-flex; align-items: center; height: 24px; min-width: 96px; padding: 0 12px; box-sizing: border-box;
+  border-radius: 2px 2px 10px 2px / 2px 2px 100% 2px; font-size: 15px; font-weight: 500;
+  background: linear-gradient(180deg, var(--f-t), var(--f-m) 55%, var(--f-b)); color: var(--f-label); }
+
+/* ---- segmented control / view switch (CMP-07) -------------------------- */
+.cro-segments { display: inline-flex; filter: drop-shadow(0 1.7px 1.4px rgba(59,48,36,.28)); }
+.cro-segments button { height: 30px; padding: 0 16px; border: 0; font: inherit; font-size: 15px; color: var(--neutral-label);
+  background: linear-gradient(180deg, var(--neutral-t), var(--neutral-m) 55%, var(--neutral-b)); }
+.cro-segments button:first-child { border-radius: 16px 0 0 2px / 15px 0 0 2px; }
+.cro-segments button:last-child { border-radius: 0 2px 15px 0 / 0 2px 14px 0; }
+.cro-segments button.on { font-weight: 500; color: var(--on); text-shadow: var(--label-shadow);
+  background: linear-gradient(180deg, var(--petrol-t), var(--petrol-m) 55%, var(--petrol-b)); }
+
+/* ---- status bar (CMP-37) and storage bar (CMP-24) ---------------------- */
+.cro-statusbar { height: 36px; flex: none; display: flex; align-items: center; gap: 14px; padding: 0 14px;
+  font-size: 15px; color: var(--ink-status); background: var(--chrome); box-shadow: inset 0 1px 0 rgba(23,44,48,.12); }
+.cro-storage { display: flex; width: 180px; height: 8px; border-radius: 2px; overflow: hidden; background: var(--track); }
+.cro-storage span { background: linear-gradient(180deg, var(--f-t), var(--f-b)); }
+
+/* ---- switch (CMP-20) and checkbox (CMP-18) ---------------------------- */
+.cro-switch { width: 40px; height: 22px; border-radius: 11px 2px 11px 2px; background: var(--track);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.18); position: relative; display: inline-block; }
+.cro-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
+  border-radius: 9px 1.5px 8px 1.5px / 9px 1.5px 8px 1.5px;
+  background: linear-gradient(180deg, var(--neutral-t), var(--neutral-b)); box-shadow: var(--drop); }
+.cro-switch.on { background: linear-gradient(180deg, var(--petrol-t), var(--petrol-m) 55%, var(--petrol-b)); }
+.cro-switch.on::after { left: 20px; }
+.cro-check { width: 16px; height: 16px; display: inline-grid; place-items: center; vertical-align: -3px; margin-right: 8px;
+  border-radius: 6px 1.5px 5px 1.5px / 6px 1.5px 5px 1.5px;
+  background: linear-gradient(180deg, var(--neutral-t), var(--neutral-b)); box-shadow: var(--inset-neutral), var(--drop); }
+.cro-check.on { background: linear-gradient(180deg, var(--petrol-t), var(--petrol-m) 55%, var(--petrol-b)); }
+.cro-check.on::after { content: ""; width: 7px; height: 4px; border: solid var(--on); border-width: 0 0 1.6px 1.6px;
+  transform: translateY(-1px) rotate(-48deg); }
+
+/* ---- menu (MNU-02) ------------------------------------------------------ */
+.cro-menu { background: var(--menu); border-radius: 0 3px 3px 3px; box-shadow: var(--menu-shadow), 0 0 0 1px var(--rule);
+  padding: 4px 0; min-width: 220px; }
+.cro-menu div { height: 30px; display: flex; align-items: center; padding: 0 14px 0 30px; }
+.cro-menu div:hover { background: var(--hot); }
+.cro-menu .key { margin-left: auto; font-size: 14px; color: var(--ink-3); }
+.cro-menu hr { border: 0; height: 1px; background: var(--rule); margin: 4px 12px; }
+
+/* ---- inactive window (INA-01): same layout, muted flat planes ---------- */
+.cro-window.inactive .cro-identity, .cro-window.inactive .cro-plane, .cro-window.inactive .cro-nav.selected,
+.cro-window.inactive .cro-titleplane, .cro-window.inactive thead.family th, .cro-window.inactive .cro-pill,
+.cro-window.inactive .cro-tile {
+  background: var(--f-muted); color: var(--ink); text-shadow: none; box-shadow: none; }
+.cro-window.inactive .cro-triad .close { background: linear-gradient(180deg, var(--neutral-t), var(--neutral-b)); color: var(--neutral-label); }
+.cro-window.inactive .cro-btn.primary, .cro-window.inactive .cro-btn.suggested {
+  background: var(--cinnabar-muted); color: var(--ink); text-shadow: none; }

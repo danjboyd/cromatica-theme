@@ -1,0 +1,57 @@
+{
+  CFBundleIdentifier = "org.gnustep.themes.cromatica";
+  CFBundleShortVersionString = "0.1.0-dev";
+  NSPrincipalClass = "CromaticaTheme";
+  GSThemeAuthors = ("Daniel Boyd");
+  GSThemeDetails = "Cromatica: colour is architecture. Original GNUstep visual language (Trellis-forward).";
+  GSThemeVersion = "0.1.0-dev";
+  /* TYP-01/TYP-02: Cromatica Sans; body 16, emphasis Medium (500), never Bold. */
+  GSThemeDomain = {
+    /* WIN-01a: the theme draws the frame; the backend (adwaita's CSD
+       series in libs-back) rounds its corners (TOK-08g 6), gives it a
+       shadow margin with a 12 pt resize band, and gives menus, marked
+       as popovers, a shadow. It leaves popover corners square (radius 0):
+       attached lists need a square top-left corner (MNU-01/02), so the
+       theme cuts menu corners itself (TOK-08h 3; CromaticaMenuShape).
+       Square without a compositing manager, a window manager that knows
+       _GTK_FRAME_EXTENTS, or that series. */
+    /* No GNUstep app tile: the shell's dock is the app's icon (as
+       Adwaita and Gumdrop; Daniel noticed it, 2026-12-23) */
+    GSSuppressAppIcon = YES;
+    GSBackHandlesWindowDecorations = NO;
+    GSBackWindowShadows = YES;
+    GSBackWindowCornerRadius = 6;
+    GSBackBorderlessWindowAlpha = YES;
+    GSBackPopoverShadows = YES;
+    GSBackPopoverCornerRadius = 0;
+    NSFont = "CromaticaSans-Regular";
+    NSUserFont = "CromaticaSans-Regular";
+    NSControlContentFont = "CromaticaSans-Regular";
+    NSLabelFont = "CromaticaSans-Regular";
+    NSMenuFont = "CromaticaSans-Regular";
+    NSMessageFont = "CromaticaSans-Regular";
+    NSPaletteFont = "CromaticaSans-Medium";
+    NSTitleBarFont = "CromaticaSans-Medium";
+    NSToolTipsFont = "CromaticaSans-Regular";
+    NSBoldFont = "CromaticaSans-Medium";
+    NSFontSize = 16;
+    NSSmallFontSize = 13;
+    NSLabelFontSize = 15;
+    NSToolTipsFontSize = 15;   /* CMP-38 */
+    /* CMP-25: the scroller sits on the trailing edge (its slot has a
+       leading rule); libs-gui puts it on the left unless the scroll-view
+       interface style is Macintosh or Windows 95. Found by the demos,
+       2026-12-22. */
+    NSScrollViewInterfaceStyle = NSWindows95InterfaceStyle;
+  };
+  /* ART-03/04: NSWorkspace asks for these names before common_*. */
+  GSThemeImages = {
+    Folder = "common_Folder";
+    HomeDirectory = "common_HomeDirectory";
+    DocsFolder = "common_DocsFolder";
+    DownloadFolder = "common_DownloadFolder";
+    ImageFolder = "common_ImageFolder";
+    Unknown = "common_Unknown";
+    NSStopProgressTemplate = "GSStop";
+  };
+}

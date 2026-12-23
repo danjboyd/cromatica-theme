@@ -1,0 +1,787 @@
+{
+  "$schema_note": "Cromatica design tokens v1.0. Values mirror SPEC.md; SPEC.md wins on conflict. Colours sRGB hex; mixes are OKLab.",
+  "version": "1.1",
+  "families": {
+    "cinnabar": {
+      "face": "#A42314",
+      "lip": "#D3391E",
+      "shade": "#571008",
+      "hover": "#F44C1B",
+      "muted": "#CA8C7C",
+      "plane": {
+        "top": "#C0301A",
+        "mid": "#A42314",
+        "bottom": "#8C1D10"
+      },
+      "label": "light",
+      "hoverLabel": "light"
+    },
+    "petrol": {
+      "face": "#195D6C",
+      "lip": "#237F91",
+      "shade": "#0C262C",
+      "hover": "#4BA6B4",
+      "muted": "#88A0A2",
+      "plane": {
+        "top": "#1F7182",
+        "mid": "#195D6C",
+        "bottom": "#154C58"
+      },
+      "label": "light",
+      "hoverLabel": "light"
+    },
+    "saffron": {
+      "face": "#CD8502",
+      "lip": "#E8A606",
+      "shade": "#714001",
+      "hover": "#FAC105",
+      "muted": "#D8B487",
+      "plane": {
+        "top": "#DD9904",
+        "mid": "#CD8502",
+        "bottom": "#B06F02"
+      },
+      "label": "light",
+      "hoverLabel": "dark"
+    },
+    "olive": {
+      "face": "#3E6528",
+      "lip": "#59893F",
+      "shade": "#182A10",
+      "hover": "#7BAD78",
+      "muted": "#93A482",
+      "plane": {
+        "top": "#4E7A36",
+        "mid": "#3E6528",
+        "bottom": "#325221"
+      },
+      "label": "light",
+      "hoverLabel": "light"
+    },
+    "aubergine": {
+      "face": "#623E5B",
+      "lip": "#734A6D",
+      "shade": "#2C1C2A",
+      "hover": "#A27A98",
+      "muted": "#A49099",
+      "plane": {
+        "top": "#6C4566",
+        "mid": "#623E5B",
+        "bottom": "#51334C"
+      },
+      "label": "light",
+      "hoverLabel": "light"
+    },
+    "ivory": {
+      "face": "#F2E6D5",
+      "lip": "#FEF9EF",
+      "shade": "#C5B298",
+      "hover": "#FEF9EF",
+      "muted": "#E6DFD2",
+      "plane": {
+        "top": "#F9F1E5",
+        "mid": "#F2E6D5",
+        "bottom": "#E4D6C2"
+      },
+      "label": "dark",
+      "hoverLabel": "dark"
+    }
+  },
+  "familyStates": {
+    "cinnabar": {
+      "normal": {
+        "top": "#C0301A",
+        "mid": "#A42314",
+        "bottom": "#901E11",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          5.61,
+          7.29,
+          8.7
+        ]
+      },
+      "hover": {
+        "top": "#E14627",
+        "mid": "#EA4C26",
+        "bottom": "#C43E20",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          4.03,
+          3.7,
+          5.1
+        ]
+      },
+      "pressed": {
+        "top": "#750100",
+        "mid": "#8A0000",
+        "bottom": "#970800",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          11.77,
+          9.89,
+          8.78
+        ]
+      },
+      "selected": {
+        "top": "#B7260E",
+        "mid": "#9A1607",
+        "bottom": "#871306",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          6.28,
+          8.3,
+          9.75
+        ]
+      },
+      "disabled": {
+        "top": "#D59F8D",
+        "mid": "#CB9A89",
+        "bottom": "#C39787",
+        "label": "rgba(255,253,246,.78)",
+        "labelContrast_top_mid_bottom": null
+      },
+      "inactive": {
+        "top": "#D68B78",
+        "mid": "#C78473",
+        "bottom": "#B97B6B",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          5.45,
+          4.85,
+          4.24
+        ]
+      }
+    },
+    "petrol": {
+      "normal": {
+        "top": "#1F7182",
+        "mid": "#195D6C",
+        "bottom": "#164E5B",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          5.5,
+          7.31,
+          9.04
+        ]
+      },
+      "hover": {
+        "top": "#388FA0",
+        "mid": "#489CAB",
+        "bottom": "#397D89",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          3.68,
+          3.11,
+          4.61
+        ]
+      },
+      "pressed": {
+        "top": "#023944",
+        "mid": "#004857",
+        "bottom": "#005160",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          12.35,
+          9.99,
+          8.78
+        ]
+      },
+      "selected": {
+        "top": "#13697A",
+        "mid": "#0C5563",
+        "bottom": "#0C4753",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          6.16,
+          8.31,
+          10.12
+        ]
+      },
+      "disabled": {
+        "top": "#9CB0AE",
+        "mid": "#98A8A6",
+        "bottom": "#95A39F",
+        "label": "rgba(255,253,246,.78)",
+        "labelContrast_top_mid_bottom": null
+      },
+      "inactive": {
+        "top": "#84A4A8",
+        "mid": "#7E9A9D",
+        "bottom": "#758D90",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          5.49,
+          4.84,
+          4.15
+        ]
+      }
+    },
+    "saffron": {
+      "normal": {
+        "top": "#DD9904",
+        "mid": "#CD8502",
+        "bottom": "#B57302",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          2.39,
+          2.97,
+          3.83
+        ]
+      },
+      "hover": {
+        "top": "#F4B31F",
+        "mid": "#F9BB22",
+        "bottom": "#D69C1B",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          7.86,
+          8.47,
+          5.98
+        ]
+      },
+      "pressed": {
+        "top": "#995A00",
+        "mid": "#B46E00",
+        "bottom": "#BC7700",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          5.37,
+          3.98,
+          3.56
+        ]
+      },
+      "selected": {
+        "top": "#D49000",
+        "mid": "#C37C00",
+        "bottom": "#AC6B00",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          2.64,
+          3.33,
+          4.27
+        ]
+      },
+      "disabled": {
+        "top": "#DABF95",
+        "mid": "#D5B892",
+        "bottom": "#CCB18E",
+        "label": "rgba(255,253,246,.78)",
+        "labelContrast_top_mid_bottom": null
+      },
+      "inactive": {
+        "top": "#DEBA83",
+        "mid": "#D7B07F",
+        "bottom": "#C8A376",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          7.97,
+          7.22,
+          6.21
+        ]
+      }
+    },
+    "olive": {
+      "normal": {
+        "top": "#4E7A36",
+        "mid": "#3E6528",
+        "bottom": "#345522",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          4.94,
+          6.66,
+          8.34
+        ]
+      },
+      "hover": {
+        "top": "#689856",
+        "mid": "#74A46D",
+        "bottom": "#5C8454",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          3.32,
+          2.84,
+          4.24
+        ]
+      },
+      "pressed": {
+        "top": "#203F0D",
+        "mid": "#2A5011",
+        "bottom": "#315918",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          11.56,
+          9.19,
+          7.99
+        ]
+      },
+      "selected": {
+        "top": "#47732E",
+        "mid": "#365C1F",
+        "bottom": "#2D4E1A",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          5.52,
+          7.58,
+          9.35
+        ]
+      },
+      "disabled": {
+        "top": "#A7B393",
+        "mid": "#A0AB8E",
+        "bottom": "#9CA58B",
+        "label": "rgba(255,253,246,.78)",
+        "labelContrast_top_mid_bottom": null
+      },
+      "inactive": {
+        "top": "#94A982",
+        "mid": "#8B9E7A",
+        "bottom": "#809171",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          5.75,
+          5.04,
+          4.31
+        ]
+      }
+    },
+    "aubergine": {
+      "normal": {
+        "top": "#6C4566",
+        "mid": "#623E5B",
+        "bottom": "#54354E",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          7.68,
+          8.74,
+          10.36
+        ]
+      },
+      "hover": {
+        "top": "#875E80",
+        "mid": "#9B7391",
+        "bottom": "#7E5D76",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          5.22,
+          3.92,
+          5.58
+        ]
+      },
+      "pressed": {
+        "top": "#3E2239",
+        "mid": "#4D2A46",
+        "bottom": "#522E4C",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          13.81,
+          11.87,
+          11.13
+        ]
+      },
+      "selected": {
+        "top": "#643E5E",
+        "mid": "#593653",
+        "bottom": "#4C2E47",
+        "label": "#FFFDF6",
+        "labelContrast_top_mid_bottom": [
+          8.6,
+          9.92,
+          11.53
+        ]
+      },
+      "disabled": {
+        "top": "#B19FA3",
+        "mid": "#AE9C9F",
+        "bottom": "#A8999A",
+        "label": "rgba(255,253,246,.78)",
+        "labelContrast_top_mid_bottom": null
+      },
+      "inactive": {
+        "top": "#A48C99",
+        "mid": "#9E8893",
+        "bottom": "#927E88",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          4.73,
+          4.46,
+          3.88
+        ]
+      }
+    },
+    "ivory": {
+      "normal": {
+        "top": "#F9F1E5",
+        "mid": "#F2E6D5",
+        "bottom": "#E6D9C5",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          13.05,
+          11.85,
+          10.46
+        ]
+      },
+      "hover": {
+        "top": "#FFFFF5",
+        "mid": "#FFFEF2",
+        "bottom": "#F6ECDC",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          14.77,
+          14.58,
+          12.47
+        ]
+      },
+      "pressed": {
+        "top": "#CEC0AC",
+        "mid": "#D9CEBD",
+        "bottom": "#DDD3C4",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          8.17,
+          9.36,
+          9.89
+        ]
+      },
+      "selected": {
+        "top": "#F0E9DC",
+        "mid": "#E8DCCB",
+        "bottom": "#DED0BD",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          12.06,
+          10.8,
+          9.6
+        ]
+      },
+      "disabled": {
+        "top": "#E2DCCF",
+        "mid": "#DFD8CA",
+        "bottom": "#DCD4C4",
+        "label": "rgba(23,44,48,.42)",
+        "labelContrast_top_mid_bottom": null
+      },
+      "inactive": {
+        "top": "#F9F1E5",
+        "mid": "#F2E6D5",
+        "bottom": "#E6D9C5",
+        "label": "#172C30",
+        "labelContrast_top_mid_bottom": [
+          13.05,
+          11.85,
+          10.46
+        ]
+      }
+    }
+  },
+  "neutral": {
+    "chrome": "#E9E4D7",
+    "header": [
+      "#EFEADF",
+      "#E6E0D2"
+    ],
+    "toolbar2": [
+      "#E6E0D2",
+      "#E1DACB"
+    ],
+    "canvas": "#F8F7F2",
+    "content": "#FFFEFB",
+    "editor": "#FFFFFF",
+    "sidebar": {
+      "angle": 90,
+      "stops": [
+        "#DDE4DB",
+        "#D6DED4"
+      ]
+    },
+    "inspector": "#F3F0E8",
+    "cardHead": [
+      "#F3EEE3",
+      "#E9E3D5"
+    ],
+    "tableHead": "#F4F1EA",
+    "menu": "#FBF8F1",
+    "sheet": "#FBF8F1",
+    "tooltip": "#FBF8F1",
+    "scrim": "rgba(23,44,48,.18)",
+    "track": "#E4DDCD",
+    "row": "rgba(23,44,48,.065)",
+    "rule": "rgba(23,44,48,.13)",
+    "frame": "rgba(23,44,48,.32)"
+  },
+  "content": {
+    "ink": "#172C30",
+    "secondary": "rgba(23,44,48,.66)",
+    "tertiary": "rgba(23,44,48,.52)",
+    "disabledText": "rgba(23,44,48,.40)",
+    "disabledOnColour": "rgba(255,253,246,.78)",
+    "onColour": "#FFFDF6",
+    "link": "#195D6C",
+    "caret": "#172C30"
+  },
+  "meaning": {
+    "accent": "app identity family (APP-03)",
+    "control": "petrol",
+    "focus": "#163E45",
+    "focusOnColour": "#FFFDF6",
+    "selActive": "#C9E3DF",
+    "selInactive": "#E1E3DD",
+    "menuHot": "#D3E7E3",
+    "pressedFill": "#BFD9D4",
+    "destructive": "cinnabar",
+    "error": "#A42314",
+    "warning": "saffron",
+    "success": "olive"
+  },
+  "surfaceModelC": {
+    "plane": {
+      "top": "mix(face,lip,.6)",
+      "mid": "face @55%",
+      "bottom": "mix(face,shade,.3)"
+    },
+    "insetTopLight": {
+      "families": 0.26,
+      "ivory": 0.7
+    },
+    "insetBottomShade": {
+      "families": 0.18,
+      "ivory": 0.1
+    },
+    "dropShadow": {
+      "color": "rgba(59,48,36,.32)",
+      "blur": 2.8,
+      "dy": 1.7
+    },
+    "pressed": {
+      "top": "mix(face,shade,.38)",
+      "mid": "face",
+      "bottom": "mix(face,lip,.25)",
+      "occlusion": {
+        "color": "mix(face,shade,.8)",
+        "alpha": 0.55,
+        "blur": 2.4,
+        "dy": 1.1
+      }
+    }
+  },
+  "stateDerivation": {
+    "hover": "shiftL(mix(face,hover,.75),+.03)",
+    "pressed": "shiftL(-.075)",
+    "selected": "shiftL(-.03)",
+    "disabled": {
+      "toward": "#D6D1C4",
+      "amount": 0.66
+    },
+    "inactive": {
+      "toward": "#DDD9CF",
+      "face": 0.5,
+      "lip": 0.5,
+      "shade": 0.42
+    }
+  },
+  "geometry": {
+    "rTL": "(min(.62H,.30W), min(.56H,.45W))",
+    "rBR": "(min(.50H,.30W), min(.48H,.45W))",
+    "smallCorner": "min(2.2,W/4,H/4)",
+    "compactRadius": "min(2.6,W/4,H/4)",
+    "seam": {
+      "a": "min(.40H,18)",
+      "controls": [
+        "(m+a,0)",
+        "(m+a,.33H)",
+        "(m-a,.67H)",
+        "(m-a,H)"
+      ]
+    },
+    "buttonWidth": "max(round(2.4H), label + 2*max(16,.48H) + (icon?22:0))",
+    "iconOnlyWidth": "round(1.25H)"
+  },
+  "sizes": {
+    "header": 60,
+    "utilityHeader": 44,
+    "triad": {
+      "close": 50,
+      "min": 42,
+      "max": 42,
+      "H": 30,
+      "right": 14,
+      "top": 15
+    },
+    "identityWidth": "max(130, ceil(titleAdvance@26/500) + 70)",
+    "sidebar": 224,
+    "statusBar": 38,
+    "menuRow": 30,
+    "menuCheckColumn": 24,
+    "listRow": 38,
+    "sidebarRow": 40,
+    "controlH": 34,
+    "compactH": 26,
+    "sheetWidth": 480,
+    "tableRow": 40
+  },
+  "radii": {
+    "s": 3,
+    "m": 5,
+    "l": 6
+  },
+  "space": {
+    "xs": 4,
+    "s": 8,
+    "m": 12,
+    "l": 16,
+    "xl": 24
+  },
+  "type": {
+    "family": "Cromatica Sans",
+    "source": "Alegreya Sans (SIL OFL 1.1), digits remapped to tabular lining figures",
+    "files": {
+      "400": "CromaticaSans-Regular.ttf",
+      "400i": "CromaticaSans-Italic.ttf",
+      "500": "CromaticaSans-Medium.ttf",
+      "500i": "CromaticaSans-MediumItalic.ttf",
+      "700": "CromaticaSans-Bold.ttf",
+      "700i": "CromaticaSans-BoldItalic.ttf"
+    },
+    "emphasisWeight": 500,
+    "boldUsedByTheme": false,
+    "figures": "lining tabular everywhere",
+    "fallback": [
+      "Alegreya Sans (lnum+tnum)",
+      "Source Sans 3 (600 for 500)",
+      "DejaVu Sans",
+      "toolkit default"
+    ],
+    "roles": {
+      "windowTitle": [
+        26,
+        500
+      ],
+      "windowSubtitle": [
+        15,
+        400
+      ],
+      "cardTitle": [
+        25,
+        500
+      ],
+      "cardCount": [
+        16,
+        400
+      ],
+      "detailTitle": [
+        25,
+        500
+      ],
+      "sheetTitle": [
+        21.5,
+        500
+      ],
+      "sectionHeading": [
+        15,
+        500
+      ],
+      "body": [
+        16,
+        400
+      ],
+      "sidebarItem": [
+        17,
+        400
+      ],
+      "button": [
+        16,
+        500
+      ],
+      "buttonCompact": [
+        15,
+        500
+      ],
+      "groupIvory": [
+        16,
+        400
+      ],
+      "groupFamily": [
+        16,
+        500
+      ],
+      "listPrimary": [
+        16.5,
+        400
+      ],
+      "tableRow": [
+        17,
+        400
+      ],
+      "listSecondary": [
+        16,
+        400
+      ],
+      "columnHeader": [
+        15.5,
+        500
+      ],
+      "pill": [
+        15,
+        500
+      ],
+      "shortcut": [
+        14,
+        400
+      ],
+      "statusBar": [
+        15,
+        400
+      ],
+      "tooltip": [
+        15,
+        400
+      ]
+    }
+  },
+  "effects": {
+    "menuShadow": "0 12 26 rgba(16,24,22,.26)"
+  },
+  "appColours": {
+    "categories": {
+      "files": "petrol",
+      "data": "olive",
+      "documents": "aubergine",
+      "web": "saffron"
+    },
+    "fallback": "petrol",
+    "contentPreference": [
+      "olive",
+      "petrol",
+      "aubergine",
+      "saffron"
+    ],
+    "defaultsKey": "CromaticaAppColours",
+    "notification": "CromaticaAppColoursDidChange"
+  },
+  "trellis": {
+    "--tr-accent": "identity face",
+    "--tr-accent-text": "#FFFDF6",
+    "--tr-highlight": "#C9E3DF",
+    "--tr-highlight-text": "#172C30",
+    "--tr-window": "#E9E4D7",
+    "--tr-surface": "#FFFEFB",
+    "--tr-sidebar": "#DAE1D7",
+    "--tr-border": "#D2D3CC",
+    "--tr-muted": "#5E6C6E",
+    "--tr-hover-fill": "#D3E7E3",
+    "--tr-pressed-fill": "#BFD9D4",
+    "--tr-danger": "#A42314",
+    "--tr-error": "#A42314",
+    "--tr-error-border": "#A42314",
+    "--tr-success-text": "#3E6528",
+    "--tr-radius-s": 3,
+    "--tr-radius": 5,
+    "--tr-radius-l": 6,
+    "--tr-space-xs": 4,
+    "--tr-space-s": 8,
+    "--tr-space-m": 12,
+    "--tr-space-l": 16,
+    "--tr-space-xl": 24,
+    "--tr-small-font-size": 13,
+    "--tr-title-font-size": 22
+  }
+}
