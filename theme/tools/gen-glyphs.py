@@ -114,12 +114,17 @@ def glyphs():
     # ART-02 `search`; the clear button uses ART-02 `wclose`, drawn smaller.
     "GSSearch": stroke_glyph("M7 2.5a4.5 4.5 0 1 0 .01 0M10.3 10.3 13.5 13.5"),
     "GSStop": stroke_glyph("M5.25 5.25l5.5 5.5M10.75 5.25l-5.5 5.5"),
+    # CMP-26: the 12 pt sort chevron in a table header (NSTableHeaderCell
+    # asks for NSAscendingSortIndicator / NSDescendingSortIndicator, which
+    # GNUstep doesn't ship); stroke 1.6, ink 74%, centred in the 16 box
+    "GSSortAscending": stroke_glyph("M2.5 10.5l5.5-5.5 5.5 5.5", 1.8),
+    "GSSortDescending": stroke_glyph("M2.5 5.5l5.5 5.5 5.5-5.5", 1.8),
   }
 
 
-def stroke_glyph(d):
-    return ('<path d="%s" fill="none" stroke="%s" stroke-opacity=".74" stroke-width="1.5" '
-            'stroke-linecap="round" stroke-linejoin="round"/>' % (d, "#E9EEEA" if DARK else "#172C30"))
+def stroke_glyph(d, w=1.5):
+    return ('<path d="%s" fill="none" stroke="%s" stroke-opacity=".74" stroke-width="%g" '
+            'stroke-linecap="round" stroke-linejoin="round"/>' % (d, "#E9EEEA" if DARK else "#172C30", w))
 
 
 # ART-03 large folder (two planes) and ART-04 large file glyph, for the

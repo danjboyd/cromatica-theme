@@ -53,5 +53,7 @@
     ImageFolder = "common_ImageFolder";
     Unknown = "common_Unknown";
     NSStopProgressTemplate = "GSStop";
+    NSAscendingSortIndicator = "GSSortAscending";
+    NSDescendingSortIndicator = "GSSortDescending";
   };
 }

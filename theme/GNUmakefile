@@ -15,6 +15,8 @@ Cromatica_RESOURCE_FILES = \
 	Resources/CromaticaStates-dark.plist \
 	Resources/CromaticaStates-hc.plist \
 	Resources/CromaticaStates-hc-dark.plist \
+	Resources/CromaticaColors-a11y.plist \
+	Resources/CromaticaStates-a11y.plist \
 	Resources/CromaticaAppCategories.plist \
 	Resources/ThemeSettings.plist \
 	Resources/Fonts \

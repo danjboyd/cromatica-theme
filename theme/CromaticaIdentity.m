@@ -172,6 +172,15 @@ CromaticaAppFamilyKey(void)
 @end
 
 @implementation CromaticaIdentityObserver
+- (void) listen: (NSNotification *)n
+{
+  [[NSNotificationCenter defaultCenter] removeObserver: self
+                                                  name: NSApplicationDidFinishLaunchingNotification object: nil];
+  [[NSDistributedNotificationCenter defaultCenter]
+    addObserver: self selector: @selector(coloursChanged:)
+           name: @"CromaticaAppColoursDidChange" object: nil];
+}
+
 - (void) coloursChanged: (NSNotification *)n
 {
   NSEnumerator *e = [[NSApp windows] objectEnumerator];
@@ -195,10 +204,16 @@ CromaticaIdentityActivate(void)
   DESTROY(croCategory);
   if (croObserver == nil)
     {
+      /* The distributed centre connects to gdnc (about 1.7 ms): off the
+         path to the first frame, once the app has finished launching. A
+         colour change in that moment is picked up at the next read. */
       croObserver = [CromaticaIdentityObserver new];
-      [[NSDistributedNotificationCenter defaultCenter]
-        addObserver: croObserver selector: @selector(coloursChanged:)
-               name: @"CromaticaAppColoursDidChange" object: nil];
+      if ([NSApp isRunning])
+        [croObserver listen: nil];
+      else
+        [[NSNotificationCenter defaultCenter]
+          addObserver: croObserver selector: @selector(listen:)
+                 name: NSApplicationDidFinishLaunchingNotification object: nil];
     }
 }
 
@@ -208,6 +223,7 @@ CromaticaIdentityDeactivate(void)
   if (croObserver != nil)
     {
       [[NSDistributedNotificationCenter defaultCenter] removeObserver: croObserver];
+      [[NSNotificationCenter defaultCenter] removeObserver: croObserver];
       DESTROY(croObserver);
     }
   DESTROY(croFamily);

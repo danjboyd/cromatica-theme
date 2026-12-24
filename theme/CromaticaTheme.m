@@ -19,6 +19,7 @@
 #import <GNUstepGUI/GSToolbarView.h>
 #include <fontconfig/fontconfig.h>
 #import <objc/runtime.h>
+BOOL CromaticaIsOnColourLabel(NSColor *c);   /* TOK-07j, below */
 #import "CromaticaPainter.h"
 #import "CromaticaPerf.h"
 #import "CromaticaMotion.h"
@@ -120,6 +121,57 @@ CromaticaIsHighContrast(void)
         }
     }
   return hc == 1;
+}
+
+/* TOK-11 Accessible labels: ink labels where white ones fall below
+ * 4.5:1 (CON-01). Off by default; high contrast covers it already, and
+ * dark's states already read (VER-30), so it changes the light look only,
+ * plus the CSS label on saffron. Defaults key CromaticaAccessibleLabels
+ * (YES/NO), or CROMATICA_ACCESSIBLE_LABELS=1. Decided once, at first use. */
+BOOL
+CromaticaAccessibleLabels(void)
+{
+  static int on = -1;
+
+  if (on < 0)
+    {
+      const char *env = getenv("CROMATICA_ACCESSIBLE_LABELS");
+
+      if (env != NULL)
+        on = (env[0] == '1' || env[0] == 'y' || env[0] == 'Y');
+      else
+        on = [[NSUserDefaults standardUserDefaults] boolForKey: @"CromaticaAccessibleLabels"];
+      on = on && !CromaticaIsHighContrast();
+    }
+  return on == 1;
+}
+
+/* INA-01 / ST-02: is v in a window that is neither key nor main? Then
+ * coloured planes take their muted TOK-06f tone and hover is not shown.
+ * A view with no window (offscreen caching) counts as active. */
+static BOOL
+croWindowInactive(NSView *v)
+{
+  static int force = -1;
+  NSWindow *w = [v window];
+
+  /* CROMATICA_DEBUG_INACTIVE=1 shows every window as inactive: for
+     headless checks, where a window manager can't take focus away */
+  if (force < 0)
+    force = getenv("CROMATICA_DEBUG_INACTIVE") != NULL && getenv("CROMATICA_DEBUG_INACTIVE")[0] == '1';
+  if (force && w != nil)
+    return YES;
+  return w != nil && ![w isKeyWindow] && ![w isMainWindow];
+}
+
+/* The colour state for a coloured (non-ivory) plane in v. */
+static CromaticaSurfaceState
+croColouredState(NSView *v, CromaticaSurfaceState s)
+{
+  if ((s == CromaticaNormal || s == CromaticaSelected || s == CromaticaHover)
+      && croWindowInactive(v))
+    return CromaticaInactive;
+  return s;
 }
 
 /* A Cromatica palette colour (cro* keys in the active colour list). */
@@ -765,6 +817,7 @@ cromaticaDrawSegment(id self, SEL _cmd, NSInteger seg, NSRect frame, NSView *vie
                                       ? CromaticaPressed : CromaticaNormal);
           if (m != nil)
             font = m;
+          st = croColouredState(view, st);
           colour = [(CromaticaPainter *)[[GSTheme theme] performSelector: @selector(painter)] labelColorForFamily: fam state: st];
           if (!enabled)
             colour = [colour colorWithAlphaComponent: 0.78];
@@ -774,7 +827,11 @@ cromaticaDrawSegment(id self, SEL _cmd, NSInteger seg, NSRect frame, NSView *vie
           NSFont *m = [NSFont fontWithName: @"CromaticaSans-Medium" size: [font pointSize]];
           if (m != nil)
             font = m;
-          colour = (enabled ? CRO(@"croOnColour") : [CRO(@"croOnColour") colorWithAlphaComponent: 0.78]);
+          colour = (!enabled ? [CRO(@"croOnColour") colorWithAlphaComponent: 0.78]
+                    : croWindowInactive(view)
+                    ? [(CromaticaPainter *)[[GSTheme theme] performSelector: @selector(painter)]
+                        labelColorForFamily: @"petrol" state: CromaticaInactive]
+                    : CRO(@"croOnColour"));
         }
       else
         colour = (enabled ? CROInk(1.0) : CROInk(0.40));
@@ -788,6 +845,15 @@ cromaticaDrawSegment(id self, SEL _cmd, NSInteger seg, NSRect frame, NSView *vie
       /* Optical centre: the satin surface keeps 2 pt below for its shadow. */
       r.origin.y = NSMidY(frame) - size.height / 2 + ([view isFlipped] ? -1 : 1);
       r.size.height = size.height;
+      if (enabled && CromaticaIsOnColourLabel(colour))
+        {
+          /* TOK-07j: the shadow pass (see CromaticaToken's button title) */
+          NSMutableDictionary *sa = [[attrs mutableCopy] autorelease];
+          NSRect sr = r;
+          [sa setObject: [NSColor colorWithCalibratedWhite: 0.0 alpha: 0.22] forKey: NSForegroundColorAttributeName];
+          sr.origin.y += [view isFlipped] ? 0.5 : -0.5;
+          [label drawInRect: sr withAttributes: sa];
+        }
       [label drawInRect: r withAttributes: attrs];
     }
   else if (image != nil)
@@ -960,7 +1026,9 @@ croRectIsDrawn(NSRect r)
             @"common_Unmount-dark", @"common_Unmount",
             @"GSSearch-dark", @"GSSearch",
             @"GSStop-dark", @"GSStop",
-            @"GSStop-dark", @"NSStopProgressTemplate", nil];
+            @"GSStop-dark", @"NSStopProgressTemplate",
+            @"GSSortAscending-dark", @"NSAscendingSortIndicator",
+            @"GSSortDescending-dark", @"NSDescendingSortIndicator", nil];
           [m addEntriesFromDictionary: names];
           [d setObject: m forKey: @"GSThemeImages"];
           darkInfo = RETAIN(d);
@@ -976,6 +1044,7 @@ croRectIsDrawn(NSRect r)
 {
   if (_cromaticaColors == nil)
     {
+      CRO_PERF_BEGIN("ColorsLoad");
       NSString *path = [[self bundle] pathForResource:
                                    CromaticaIsDark() ? @"CromaticaColors-dark" : @"CromaticaColors"
                                                ofType: @"plist"];
@@ -1001,6 +1070,22 @@ croRectIsDrawn(NSRect r)
             [_cromaticaColors setColor: c forKey: key];
           else
             NSLog(@"Cromatica: bad colour %@ = %@", key, [table objectForKey: key]);
+        }
+      CRO_PERF_END("ColorsLoad");
+    }
+  if (CromaticaAccessibleLabels() && !_cromaticaHCApplied)
+    {
+      NSString *aPath = [[self bundle] pathForResource: @"CromaticaColors-a11y" ofType: @"plist"];
+      NSDictionary *a11y = aPath ? [NSDictionary dictionaryWithContentsOfFile: aPath] : nil;
+      NSEnumerator *e = [a11y keyEnumerator];
+      NSString *key;
+
+      _cromaticaHCApplied = YES;
+      while ((key = [e nextObject]) != nil)
+        {
+          NSColor *c = CromaticaColorFromHex([a11y objectForKey: key]);
+          if (c != nil)
+            [_cromaticaColors setColor: c forKey: key];
         }
     }
   if (CromaticaIsHighContrast() && !_cromaticaHCApplied)
@@ -1028,7 +1113,9 @@ croRectIsDrawn(NSRect r)
   NSLog(@"Cromatica %@ activating from %@ (fonts %@)",
         [[self class] cromaticaVersion], [[self bundle] bundlePath],
         fontsRegistered ? @"registered" : @"NOT registered");
+  CRO_PERF_BEGIN("Activate");
   [CromaticaMotion prefetchSystemSetting];
+  CRO_PERF_BEGIN("ActivateFontProbe");
   /* TYP-04: if the backend's font list was built before -initWithBundle:
      registered our fonts (it is in plain AppKit apps), refresh it once.
      Probing first keeps the common case at a single enumeration. */
@@ -1037,6 +1124,8 @@ croRectIsDrawn(NSRect r)
       [[GSFontEnumerator sharedEnumerator] refreshFontCache];
       NSDebugLLog(@"Cromatica", @"refreshed the font cache for the bundled fonts");
     }
+  CRO_PERF_END("ActivateFontProbe");
+  CRO_PERF_BEGIN("ActivateSwaps");
   {
     Method m = class_getInstanceMethod([NSSegmentedCell class],
                                        @selector(drawSegment:inFrame:withView:));
@@ -1072,13 +1161,31 @@ croRectIsDrawn(NSRect r)
                 &stockButtonSetAltImage);
   cromaticaSwap([NSLevelIndicatorCell class], @selector(drawInteriorWithFrame:inView:),
                 (IMP)cromaticaLevelInterior, &stockLevelInterior);
+  CRO_PERF_END("ActivateSwaps");
+  CRO_PERF_BEGIN("ActivateModules");
+  CRO_PERF_BEGIN("ActWindow");
   CromaticaWindowActivate();
+  CRO_PERF_END("ActWindow");
+  CRO_PERF_BEGIN("ActPath");
   CromaticaPathActivate();
+  CRO_PERF_END("ActPath");
+  CRO_PERF_BEGIN("ActAlert");
   CromaticaAlertActivate();
+  CRO_PERF_END("ActAlert");
+  CRO_PERF_BEGIN("ActToken");
   CromaticaTokenActivate();
+  CRO_PERF_END("ActToken");
+  CRO_PERF_BEGIN("ActKinds");
   CromaticaKindsActivate();
+  CRO_PERF_END("ActKinds");
+  CRO_PERF_BEGIN("ActIdentity");
   CromaticaIdentityActivate();
+  CRO_PERF_END("ActIdentity");
+  CRO_PERF_END("ActivateModules");
+  CRO_PERF_BEGIN("ActivateSuper");
   [super activate];
+  CRO_PERF_END("ActivateSuper");
+  CRO_PERF_END("Activate");
 }
 
 - (void) deactivate
@@ -1240,6 +1347,31 @@ familyForStyle(NSString *style)
   return @"ivory";
 }
 
+/* TOK-07j label shadow: only for the on-colour (#FFFDF6) label on a
+ * coloured plane; ink labels (light or dark appearance) never get it. */
+BOOL
+CromaticaIsOnColourLabel(NSColor *c)
+{
+  NSColor *on = [CRO(@"croOnColour") colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+
+  c = [c colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+  if (c == nil || on == nil || [c alphaComponent] < 0.99 || CromaticaIsHighContrast())
+    return NO;
+  return fabs([c redComponent] - [on redComponent]) < 0.02
+    && fabs([c greenComponent] - [on greenComponent]) < 0.02
+    && fabs([c blueComponent] - [on blueComponent]) < 0.02;
+}
+
+/* CMP-05: a toggle push button (push on/push off, toggle: libs-gui shows
+ * its state by the bezel) that is on. Checkboxes and radios show state by
+ * image and never get here. */
+BOOL
+CromaticaIsOnToggle(NSCell *cell)
+{
+  return [cell isKindOfClass: [NSButtonCell class]] && [cell state] != NSOffState
+    && ([(NSButtonCell *)cell showsStateBy] & (NSChangeBackgroundCellMask | NSChangeGrayCellMask)) != 0;
+}
+
 /* LM-02: push buttons. Rounded and regular-square bezels get the
  * Cromatica silhouette and satin surface; every other bezel style is the
  * superclass's (CMP-01 fallback). */
@@ -1268,7 +1400,7 @@ familyForStyle(NSString *style)
   if ([view isKindOfClass: [NSButton class]] && [cell isEnabled])
     {
       cromaticaEnsureHoverTracking(view);
-      if (s == CromaticaNormal && cromaticaIsHovered(view))
+      if (s == CromaticaNormal && cromaticaIsHovered(view) && !croWindowInactive(view))
         s = CromaticaHover;
     }
 
@@ -1291,8 +1423,22 @@ familyForStyle(NSString *style)
      flat tone (with an ink label, CromaticaToken); it had kept the full
      colour under an ink label, black on red (Daniel, 2026-12-22) */
   if (s == CromaticaNormal && ![familyForStyle(themeStyle) isEqualToString: @"ivory"]
-      && [view window] != nil && ![[view window] isKeyWindow] && ![[view window] isMainWindow])
+      && croWindowInactive(view))
     s = CromaticaInactive;
+  /* CMP-05: an on toggle without a coloured style is selected (TOK-06d)
+     in the control accent, petrol, with an #FFFDF6 label (CromaticaToken);
+     pressing it shows pressed on top. It keeps its colour in an inactive
+     window, like a pressed button. */
+  if ([familyForStyle(themeStyle) isEqualToString: @"ivory"] && CromaticaIsOnToggle(cell))
+    {
+      [[self painter] paintFamily: @"petrol"
+                            state: ![cell isEnabled] ? CromaticaDisabled
+                                 : s == CromaticaPressed ? CromaticaPressed : CromaticaSelected
+                           inRect: frame
+                          flipped: [view isFlipped]
+                        pressable: YES];
+      return;
+    }
   [[self painter] paintFamily: familyForStyle(themeStyle)
                         state: s
                        inRect: frame
@@ -1656,7 +1802,7 @@ cromaticaStepperBox(NSRect frame)
     {
       [NSGraphicsContext saveGraphicsState];
       NSRectClip(openerClip);
-      [[self painter] paintFamily: @"petrol" state: os inRect: body flipped: fl pressable: NO];
+      [[self painter] paintFamily: @"petrol" state: croColouredState(view, os) inRect: body flipped: fl pressable: NO];
       [NSGraphicsContext restoreGraphicsState];
     }
 
@@ -1672,7 +1818,9 @@ cromaticaStepperBox(NSRect frame)
     [c setLineWidth: 1.7];
     [c setLineCapStyle: NSRoundLineCapStyle];
     [c setLineJoinStyle: NSRoundLineJoinStyle];
-    [(s == CromaticaDisabled ? [CRO(@"croOnColour") colorWithAlphaComponent: 0.78] : CRO(@"croOnColour")) setStroke];
+    [(s == CromaticaDisabled ? [CRO(@"croOnColour") colorWithAlphaComponent: 0.78]
+      : croWindowInactive(view) ? [[self painter] labelColorForFamily: @"petrol" state: CromaticaInactive]
+      : CRO(@"croOnColour")) setStroke];
     [c stroke];
   }
 }
@@ -1793,6 +1941,9 @@ croSegSeam(NSRect group, CGFloat top, BOOL fl, CGFloat H, CGFloat a, CGFloat m, 
                           : (state == GSThemeHighlightedState ? CromaticaPressed : CromaticaNormal);
   NSString *family = selected ? @"petrol" : @"ivory";
   NSInteger seg = croDrawingSegment;
+
+  if (selected)
+    s = croColouredState(controlView, s);
   NSRect column = cellFrame;
 
   /* Columns run edge to edge of the group at the ends. */
@@ -2057,7 +2208,7 @@ cromaticaTopTabs(NSTabViewType t)
           int k;
 
           [[self painter] paintFamily: sel ? @"petrol" : @"ivory"
-                                state: CromaticaNormal
+                                state: sel ? croColouredState([NSView focusView], CromaticaNormal) : CromaticaNormal
                                inRect: group
                               flipped: fl
                             pressable: YES
@@ -2098,7 +2249,7 @@ cromaticaTopTabs(NSTabViewType t)
           [NSGraphicsContext saveGraphicsState];
           NSRectClip(col);
           [[self painter] paintFamily: sel ? @"petrol" : @"ivory"
-                                state: CromaticaNormal
+                                state: sel ? croColouredState([NSView focusView], CromaticaNormal) : CromaticaNormal
                                inRect: group
                               flipped: fl
                             pressable: YES];
@@ -2114,7 +2265,10 @@ cromaticaTopTabs(NSTabViewType t)
 
       attr = [NSDictionary dictionaryWithObjectsAndKeys:
                 font, NSFontAttributeName,
-                sel ? CRO(@"croOnPetrol") : CRO(@"croInk"), NSForegroundColorAttributeName, nil];
+                sel ? (croWindowInactive([NSView focusView])
+                       ? [[self painter] labelColorForFamily: @"petrol" state: CromaticaInactive]
+                       : CRO(@"croOnPetrol"))
+                    : CRO(@"croInk"), NSForegroundColorAttributeName, nil];
       ls = [label sizeWithAttributes: attr];
       /* the painter keeps 2 pt below the surface for its shadow */
       [label drawAtPoint: NSMakePoint(NSMidX(col) - ls.width / 2,
@@ -2153,7 +2307,8 @@ drawRecessedTrack(NSRect t, CGFloat radius, BOOL flipped, BOOL enabled)
   NSRectClip(fill);
   {
     NSGradient *g = [[self painter] rampForFamily: family
-                                            state: enabled ? CromaticaNormal : CromaticaDisabled];
+                                            state: enabled ? croColouredState([NSView focusView], CromaticaNormal)
+                                                           : CromaticaDisabled];
     /* not -drawInRect:angle:, whose own save would square the rounded
        clip (cairo widens a curved clip when the state is saved) */
     if ([g respondsToSelector: @selector(_drawInRect:angle:)])
@@ -2824,10 +2979,25 @@ croSegFocusRing(NSSegmentedControl *sc, NSInteger f, NSRect frame, BOOL fl)
 /* CMP-26 tables: selection #C9E3DF (TOK-04.selActive) with ink text;
  * header cells on TOK-02.tableHead (#F4F1EA) with a 1 pt rule under and
  * between columns, ink labels. */
+/* CMP-26: a table or outline in an inactive window shows its selection
+ * in TOK-04.selInactive (#E1E3DD light), like the browser does. Set only
+ * while libs-gui fills the selection, for colorNamed: below. */
+static BOOL croTableSelectionInactive = NO;
+
+- (void) highlightTableViewSelectionInClipRect: (NSRect)clipRect
+                                        inView: (NSView *)view
+                              selectingColumns: (BOOL)selectingColumns
+{
+  croTableSelectionInactive = croWindowInactive(view);
+  [super highlightTableViewSelectionInClipRect: clipRect inView: view selectingColumns: selectingColumns];
+  croTableSelectionInactive = NO;
+}
+
 - (NSColor *) colorNamed: (NSString *)aName state: (GSThemeControlState)elementState
 {
   if ([aName isEqualToString: @"highlightedTableRowBackgroundColor"])
-    return [[self colors] colorWithKey: @"selectedControlColor"];
+    return [[self colors] colorWithKey: croTableSelectionInactive ? @"secondarySelectedControlColor"
+                                                                  : @"selectedControlColor"];
   if ([aName isEqualToString: @"highlightedTableRowTextColor"])
     return CRO(@"croHighlightText");   /* croInk, except white on TOK-13's #0C4752 */
   if ([aName isEqualToString: @"tableHeaderTextColor"])
@@ -2859,6 +3029,30 @@ croSegFocusRing(NSSegmentedControl *sc, NSInteger f, NSRect frame, BOOL fl)
                         NSWidth(cellFrame), 1));
   [CRO(@"croRule") setFill];
   NSRectFill(NSMakeRect(NSMaxX(cellFrame) - 1, NSMinY(cellFrame) + 6, 1, NSHeight(cellFrame) - 12));
+
+  /* CMP-26 sort chevron: libs-gui never draws a sort indicator, so the
+     theme draws the 12 pt chevron at the trailing edge of the column the
+     table's first sort descriptor names (by its prototype's key) */
+  if ([controlView isKindOfClass: [NSTableHeaderView class]])
+    {
+      NSTableView *tv = [(NSTableHeaderView *)controlView tableView];
+      NSSortDescriptor *first = [[tv sortDescriptors] count] ? [[tv sortDescriptors] objectAtIndex: 0] : nil;
+      NSEnumerator *e = first ? [[tv tableColumns] objectEnumerator] : nil;
+      NSTableColumn *col;
+
+      while ((col = [e nextObject]) != nil)
+        if ([col headerCell] == cell)
+          break;
+      if (col != nil && [[[col sortDescriptorPrototype] key] isEqualToString: [first key]])
+        {
+          NSImage *img = [NSImage imageNamed: [first ascending] ? @"NSAscendingSortIndicator"
+                                                                : @"NSDescendingSortIndicator"];
+          NSRect r = NSMakeRect(NSMaxX(cellFrame) - 10 - 12, floor(NSMidY(cellFrame) - 6), 12, 12);
+
+          [img drawInRect: r fromRect: NSZeroRect operation: NSCompositeSourceOver
+                 fraction: 1.0 respectFlipped: YES hints: nil];
+        }
+    }
 }
 
 /* NSBrowser column titles (the file panels' path columns): the CMP-26
@@ -3060,6 +3254,36 @@ croFieldHasFocus(NSView *view)
       }
       [NSGraphicsContext restoreGraphicsState];
 
+      /* CMP-13 invalid: a 1.5 pt cinnabar border and, when the host marks
+         the field (Trellis sets GSThemeStyle "invalid" from an entry-row's
+         invalid prop; AppKit code can set "CromaticaInvalid"), a 14 pt "!"
+         at the trailing edge. Focus keeps the invalid colour and thickens
+         the border to 2 pt (VER-60: focus + invalid). */
+      NSString *gs = [view respondsToSelector: @selector(GSThemeStyle)] ? [view GSThemeStyle] : nil;
+      BOOL invalid = enabled && ([gs isEqualToString: @"invalid"] || [gs isEqualToString: @"CromaticaInvalid"]);
+
+      if (invalid)
+        {
+          BOOL focused = editable && croFieldHasFocus(view);
+          CGFloat lw = focused ? 2.0 : 1.5;
+          NSBezierPath *ib = [NSBezierPath bezierPathWithRoundedRect: NSInsetRect(frame, lw / 2, lw / 2)
+                                                             xRadius: 3 yRadius: 3];
+          NSFont *bf = [NSFont fontWithName: @"CromaticaSans-Bold" size: 14]
+                       ?: [NSFont boldSystemFontOfSize: 14];
+          NSDictionary *ga = [NSDictionary dictionaryWithObjectsAndKeys:
+                                bf, NSFontAttributeName, CRO(@"croErrorText"), NSForegroundColorAttributeName, nil];
+          NSSize gsz = [@"!" sizeWithAttributes: ga];
+
+          [CRO(@"croErrorBorder") setStroke];
+          [ib setLineWidth: lw];
+          [ib stroke];
+          if (NSWidth(frame) > 60)
+            [@"!" drawAtPoint: NSMakePoint(NSMaxX(frame) - 10 - gsz.width,
+                                           floor(NSMidY(frame) - gsz.height / 2))
+               withAttributes: ga];
+          return;
+        }
+
       [CROInk(borderAlpha) setStroke];
       [p setLineWidth: 1.0];
       [p stroke];
@@ -3170,7 +3394,7 @@ switchTrackRect(NSRect frame)
   if (v == NSControlStateValueOn)
     {
       [[self painter] paintFamily: @"petrol"
-                            state: enabled ? CromaticaNormal : CromaticaDisabled
+                            state: enabled ? croColouredState([NSView focusView], CromaticaNormal) : CromaticaDisabled
                            inRect: t
                           flipped: fl
                         pressable: NO];

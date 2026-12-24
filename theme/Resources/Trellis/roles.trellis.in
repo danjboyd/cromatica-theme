@@ -210,8 +210,8 @@
   .tr-entry-row-meta { gap: var(--tr-space-s); margin: 0 16px 8px 16px; }
   .tr-entry-row-help { color: GrayText; font-size: 13px; flex-grow: 1; flex-shrink: 1; min-width: 0; }
   .tr-entry-row-status { font-family: "Cromatica Sans"; font-weight: 500; font-size: 13px; flex-shrink: 0; }
-  .tr-entry-row-status-success { color: var(--tr-cro-olive-face); }
-  .tr-entry-row-status-error { color: var(--tr-cro-cinnabar-face); }
+  .tr-entry-row-status-success { color: var(--tr-cro-success-text); }
+  .tr-entry-row-status-error { color: var(--tr-cro-error-text); }
   .tr-entry-row-count { color: GrayText; font-size: 13px; flex-shrink: 0; }
 
   /* CMP-26 empty state: centred outline glyph at ink 55%, one line of guidance. */
@@ -338,7 +338,7 @@
 <component name="tag" description="A short status label on a row">
   <prop name="kind" type="enum" values="neutral, accent, warning, success, error, draft" default="neutral"/>
   <prop name="text" type="string" default=""/>
-  <row class="tr-tag tr-tag-{kind}"><box class="tr-tag-chip"/><label id="tr-tag-text" class="tr-tag-label">{text}</label></row>
+  <row class="tr-tag tr-tag-{kind}" style="max-width: 100%; min-width: 0"><box class="tr-tag-chip"/><label id="tr-tag-text" class="tr-tag-label" style="min-width: 0; flex-shrink: 1">{text}</label></row>
 </component>
 <component name="badge" description="A count">
   <prop name="count" type="string" default=""/>

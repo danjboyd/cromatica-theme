@@ -70,7 +70,10 @@ def build_colors(N, C, M, F):
         "headerColor":                  N["tableHead"],          # TOK-02.tableHead
         "headerTextColor":              C["ink"],
         "rowBackgroundColor":           N["content"],
-        "alternateRowBackgroundColor":  N["content"],            # CMP-26: no zebra
+        # CMP-26: no zebra by default; a table that asks for alternating
+        # rows (usesAlternatingRowBackgroundColors) gets #F8F6F0 light, and
+        # on dark the canvas tone just off the content
+        "alternateRowBackgroundColor":  "#1B2122" if N["content"].upper() == "#161B1C" else "#F8F6F0",
         "scrollBarColor":               N["track"],              # TOK-02.track
         "knobColor":                    ivory["face"],
         "selectedKnobColor":            ivory["shade"],
@@ -210,6 +213,21 @@ def cro_keys(N, C, M, F, dark):
         # darker saffron, 6.3:1 on content and 4.7:1 on the selection
         # (light); the saffron face on dark content (6.7:1)
         "croWarningText": "#DA9121" if dark else "#8A5200",
+        # danger and error text (SPEC TOK: #A42314, light only). On dark it
+        # is 2.3:1 on content and 1.4:1 on the graphite secondary face, so
+        # dark lifts it: 8.1:1 on content, 4.7:1 on the button face
+        # (proposal, OPEN-01; aimanager-next, 2026-12-24). The border keeps
+        # the cinnabar lip (4.3:1 on content).
+        "croErrorText": "#FF9479" if dark else "#A42314",
+        "croErrorBorder": F["cinnabar"]["lip"] if dark else "#A42314",
+        # success as text (form status "Name available"): TOK olive text on
+        # light; on dark a lifted olive, 7.8:1 on content, 4.5:1 on the
+        # graphite button face (proposal, OPEN-01)
+        "croSuccessText": "#8DBA6E" if dark else "#3E6528",
+        # the same three under the names Trellis looks up in a theme's
+        # colour list (TRBoxView: errorTextColor, warningTextColor)
+        "errorTextColor": "#FF9479" if dark else "#A42314",
+        "warningTextColor": "#DA9121" if dark else "#8A5200",
         # CMP-33 command plane (TOK-02.cardHead #F3EEE3 -> #E9E3D5), flat at
         # its middle for the pack; dark: a proposal on the header's ramp
         "croCardHead": "#262E2F" if dark else "#EEE8DC",
@@ -275,6 +293,10 @@ SYS = {
     "--tr-cro-highlight": "croHighlight", "--tr-cro-highlight-text": "croHighlightText",
     "--tr-cro-warning-text": "croWarningText", "--tr-cro-card-head": "croCardHead",
     "--tr-cro-editor": "croField", "--tr-cro-inspector": "croInspector",
+    "--tr-danger": "croErrorText", "--tr-error": "croErrorText", "--tr-error-border": "croErrorBorder",
+    "--tr-success-text": "croSuccessText", "--tr-success": "croOliveFace",
+    "--tr-cro-success-text": "croSuccessText", "--tr-cro-error-text": "croErrorText",
+    "--tr-warning": "croSaffronFace", "--tr-warning-text": "croOnSaffron", "--tr-accent": "croPetrolFace",
 }
 for fam in F:
     if fam != "ivory":
@@ -481,14 +503,86 @@ def hc_family_labels(hc, states, cols):
         hc["croOn%s" % fam.capitalize()] = max(("#FFFFFF", "#000000", "#172C30"),
                                                key=lambda l: min(wcag(l, mid), wcag(l, face)))
     hc["croHighlightSecondary"] = HC_SEL_TEXT
+def hc_status_text(hc, cols, darker):
+    """Status text (error, success, warning) at 7:1 on content and chrome
+    (TOK-13 item 3): the appearance's value, moved darker on light and
+    lighter on dark in OKLab L until it reads."""
+    bgs = [rgba(cols["croContent"])[:7], rgba(cols["croWindow"])[:7]]
+    for key in ("croErrorText", "croSuccessText", "croWarningText", "errorTextColor", "warningTextColor"):
+        base = rgba(cols[key])[:7]
+        for i in range(0, 40):
+            c = lift(base, (-0.01 if darker else 0.01) * i) if i else base
+            if min(wcag(c, bg) for bg in bgs) >= 7.0:
+                break
+        hc[key] = c
+hc_status_text(HC_LIGHT, COLORS, True)
+hc_status_text(HC_DARK, COLORS_DARK, False)
 hc_family_labels(HC_LIGHT, HC_STATES, COLORS)
 hc_family_labels(HC_DARK, HC_STATES_DARK, COLORS_DARK)
 write_plist(os.path.join(ROOT, "Resources", "CromaticaColors-hc.plist"), HC_LIGHT)
 write_plist(os.path.join(ROOT, "Resources", "CromaticaColors-hc-dark.plist"), HC_DARK)
 
+# TOK-11 Accessible labels (default off; high contrast already covers it).
+# Light: saffron normal/selected/pressed and every family's hover take the
+# ink label (CON-01); inactive is ink already. Dark keeps its own states:
+# VER-30 already moved every dark label that fell below 4.5:1 to ink.
+# Colours: the CSS label on saffron planes (tags, badges, avatars) is ink
+# in both appearances.
+A11Y_INK = "#172C30"
+def _reads(label, v):
+    """Worst stop, the measure contrast.py's audit (VER-31) uses."""
+    return min(wcag(label, v[k]) for k in ("top", "mid", "bottom"))
+A11Y_STATES, A11Y_REPORT = {}, []
+for fam, states in LIGHT_STATES.items():
+    A11Y_STATES[fam] = {}
+    for st, v in states.items():
+        v = dict(v)
+        listed = fam != "ivory" and (st == "hover" or (fam == "saffron" and st in ("normal", "selected", "pressed")))
+        before = (v["label"], _reads(v["label"], v))
+        if listed and v["label"] != A11Y_INK and _reads(A11Y_INK, v) > before[1]:
+            # the spec's ink label; where the gradient keeps it under 4.5:1
+            # the plane lightens (OKLab L) until it reads, as dark's VER-30 does
+            v["label"] = A11Y_INK
+            for dl in (0.0, 0.02, 0.04, 0.06, 0.08, 0.10, 0.12):
+                cand = dict(v, **{k: (lift(states[st][k], dl) if dl else states[st][k][:7]) for k in ("top", "mid", "bottom")})
+                if _reads(A11Y_INK, cand) >= 4.5:
+                    break
+            v = cand
+            A11Y_REPORT.append("%s %s: %s %.2f:1 -> ink %.2f:1%s" % (fam, st, before[0], before[1],
+                               _reads(A11Y_INK, v), " (plane +%.2f L)" % dl if dl else ""))
+        elif listed and before[1] < 4.5:
+            # ink reads worse here: keep the label, darken the plane until it reads
+            for dl in (-0.02, -0.04, -0.06, -0.08, -0.10):
+                cand = dict(v, **{k: lift(states[st][k], dl) for k in ("top", "mid", "bottom")})
+                if _reads(v["label"], cand) >= 4.5:
+                    break
+            v = cand
+            A11Y_REPORT.append("%s %s: kept %s (ink %.2f:1), %.2f:1 -> %.2f:1 (plane %.2f L)" % (fam, st,
+                               before[0], _reads(A11Y_INK, states[st]), before[1], _reads(v["label"], v), dl))
+        A11Y_STATES[fam][st] = v
+write_states(os.path.join(ROOT, "Resources", "CromaticaStates-a11y.plist"), A11Y_STATES)
+write_plist(os.path.join(ROOT, "Resources", "CromaticaColors-a11y.plist"), {"croOnSaffron": A11Y_INK})
+for line in A11Y_REPORT:
+    print("gen-tokens: TOK-11", line)
+
 inc = os.path.join(ROOT, "Resources", "Trellis", "tokens.inc")
 write_tokens(inc)
 tmpl = open(os.path.join(ROOT, "Resources", "Trellis", "roles.trellis.in")).read()
+def compact_pack(src):
+    """The shipped pack without comments or indentation: Trellis parses it
+    at every app's start (the markup, then its CSS), and about a fifth of
+    the source was comments and leading space. The SPDX line stays.
+    roles.trellis.in keeps them for people."""
+    import re
+    head = ""
+    m = re.match(r"\s*(<!--\s*SPDX[^>]*-->\s*)", src)
+    if m:
+        head, src = m.group(1).strip() + "\n", src[m.end():]
+    src = re.sub(r"<!--.*?-->", "", src, flags=re.S)
+    src = re.sub(r"/\*.*?\*/", "", src, flags=re.S)
+    lines = [l.strip() for l in src.split("\n")]
+    return head + "\n".join(l for l in lines if l) + "\n"
+
 open(os.path.join(ROOT, "Resources", "Trellis", "roles.trellis"), "w").write(
-    tmpl.replace("@TOKENS@", open(inc).read().rstrip("\n")))
+    compact_pack(tmpl.replace("@TOKENS@", open(inc).read().rstrip("\n"))))
 print("wrote %d colours (light), %d (dark), %d trellis tokens" % (len(COLORS), len(COLORS_DARK), len(TR)))

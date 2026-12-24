@@ -21,6 +21,8 @@
 #include <dlfcn.h>
 #import <GNUstepGUI/GSTheme.h>
 #import "CromaticaWindow.h"
+extern BOOL CromaticaIsOnToggle(NSCell *cell);   /* CromaticaTheme.m, CMP-05 */
+extern BOOL CromaticaIsOnColourLabel(NSColor *c); /* CromaticaTheme.m, TOK-07j */
 
 static IMP stockTokenDrawInterior = NULL;
 
@@ -410,8 +412,8 @@ croButtonTitle(id self, SEL _cmd, NSAttributedString *t, NSRect f, NSView *v)
       NSString *fam = nil;
       if ([st isEqualToString: @"CromaticaPrimary"] || [st isEqualToString: @"CromaticaDestructive"])
         fam = @"cinnabar";
-      else if ([st isEqualToString: @"CromaticaSuggested"])
-        fam = @"petrol";
+      else if ([st isEqualToString: @"CromaticaSuggested"] || CromaticaIsOnToggle(c))
+        fam = @"petrol";               /* CMP-05: an on toggle is petrol */
       if (fam != nil)
         {
           /* INA-01: the muted inactive surface (CromaticaTheme
@@ -453,6 +455,22 @@ croButtonTitle(id self, SEL _cmd, NSAttributedString *t, NSRect f, NSView *v)
   dy = want - capMidLibs;               /* + moves the label down */
   f.origin.y += [v isFlipped] ? dy : -dy;
   f.origin.x -= o;
+  /* TOK-07j: an on-colour label on a coloured plane carries a faint shadow
+     (rgba(0,0,0,.22), blur 0.9, y 0.5); never on ink labels, disabled or
+     inactive ones (their labels aren't the on-colour) */
+  if ([t length] && [c isEnabled]
+      && CromaticaIsOnColourLabel([t attribute: NSForegroundColorAttributeName atIndex: 0 effectiveRange: NULL]))
+    {
+      /* GNUstep's glyph drawing ignores NSShadow, so the shadow is the
+         label drawn first, 0.5 pt down, in black at 22% (no blur) */
+      NSMutableAttributedString *sh = [[t mutableCopy] autorelease];
+      NSRect sf = f;
+      [sh addAttribute: NSForegroundColorAttributeName
+                 value: [NSColor colorWithCalibratedWhite: 0.0 alpha: 0.22]
+                 range: NSMakeRange(0, [sh length])];
+      sf.origin.y += [v isFlipped] ? 0.5 : -0.5;
+      ((NSRect (*)(id, SEL, NSAttributedString *, NSRect, NSView *))stockButtonTitle)(self, _cmd, sh, sf, v);
+    }
   return ((NSRect (*)(id, SEL, NSAttributedString *, NSRect, NSView *))stockButtonTitle)(self, _cmd, t, f, v);
 }
 

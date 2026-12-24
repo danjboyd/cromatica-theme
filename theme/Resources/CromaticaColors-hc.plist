@@ -1,5 +1,6 @@
 {
   controlDarkShadowColor = "#172C30";
+  croErrorText = "#930A00";
   croFocus = "#000000";
   croHighlight = "#0C4752";
   croHighlightSecondary = "#FFFFFF";
@@ -16,7 +17,10 @@
   croRing = "#172C30";
   croRule = "#172C30";
   croRuleStrong = "#172C30";
+  croSuccessText = "#2B5113";
+  croWarningText = "#713B00";
   disabledControlTextColor = "#172C30B3";
+  errorTextColor = "#930A00";
   gridColor = "#172C30";
   keyboardFocusIndicatorColor = "#000000";
   quaternaryLabelColor = "#172C30CC";
@@ -29,4 +33,5 @@
   selectedTextColor = "#FFFFFF";
   separatorColor = "#172C30";
   tertiaryLabelColor = "#172C30F0";
+  warningTextColor = "#713B00";
 }

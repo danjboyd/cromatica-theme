@@ -501,8 +501,12 @@ enum { CroPartNone = 0, CroPartPlane, CroPartMin, CroPartMax, CroPartClose };
   BOOL _csd;               /* the backend's shadow margin is there */
   NSString *_pwTitle, *_pwSub;   /* planeWidth cache: its inputs ... */
   CGFloat _pwFrameW, _pwTools, _pwVal;   /* ... and result */
+  BOOL _idFocus;           /* WIN-02: the identity plane has keyboard focus */
 }
 - (void) openAppMenuWithKeyboard: (BOOL)keyboard;
+- (BOOL) identityFocusable;
+- (BOOL) identityFocused;
+- (void) setIdentityFocused: (BOOL)f;
 - (BOOL) dragFromHeaderControl: (NSEvent *)event;
 - (BOOL) hostsToolbar;
 - (void) hoverFromEvent;
@@ -1265,6 +1269,22 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
       [[NSColor colorWithCalibratedRed: 1.0 green: 246 / 255.0 blue: 226 / 255.0 alpha: 0.35] setStroke];
       [edge stroke];
     }
+  if (_idFocus && active)
+    {
+      /* WIN-02 focus: a 4 pt #FFFDF6 stroke of the plane path at 90%,
+         the visible half inside the clip */
+      [NSGraphicsContext saveGraphicsState];
+      [path addClip];
+      /* a 1.5 pt shade band inside the ivory half, so the ring reads on
+         the curve, where the header behind is ivory too */
+      [path setLineWidth: 7];
+      [[WCOL(CROID(@"Shade")) colorWithAlphaComponent: 0.9] setStroke];
+      [path stroke];
+      [path setLineWidth: 4];
+      [[NSColor colorWithCalibratedRed: 1.0 green: 253 / 255.0 blue: 246 / 255.0 alpha: 0.9] setStroke];
+      [path stroke];
+      [NSGraphicsContext restoreGraphicsState];
+    }
 
   text = active ? WCOL(CROON())
     : [[(id)[GSTheme theme] painter] labelColorForFamily: CromaticaAppFamily() state: CromaticaInactive];
@@ -1936,6 +1956,31 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
   [window displayIfNeeded];
   CromaticaRunAppMenu(self, [self h2v: 0 : CroHeaderH], keyboard);
   _menuOpen = NO;
+  [self setNeedsDisplayInRect: titleBarRect];
+}
+
+/* WIN-02: the identity plane as a keyboard focus stop. It is not a
+ * view in the app's key-view loop: the window's event hook (below) moves
+ * focus onto it when Tab wraps past the last key view or Shift-Tab goes
+ * back past the first, and the window itself is first responder while it
+ * holds focus. */
+- (BOOL) identityFocusable
+{
+  return hasTitleBar && ![self isUtility] && [NSApp mainMenu] != nil;
+}
+
+- (BOOL) identityFocused
+{
+  return _idFocus;
+}
+
+- (void) setIdentityFocused: (BOOL)f
+{
+  if (f == _idFocus)
+    return;
+  _idFocus = f;
+  if (f)
+    [window makeFirstResponder: window];
   [self setNeedsDisplayInRect: titleBarRect];
 }
 
@@ -2725,9 +2770,128 @@ CromaticaRunAppMenu(NSView *owner, NSPoint anchor, BOOL keyboard)
 
 static IMP stockWindowSendEvent = NULL;
 
+/* The key view a Tab lands on first, and the logical responder (the
+   field, not its field editor) */
+static id
+croLogicalResponder(NSWindow *w)
+{
+  id fr = [w firstResponder];
+
+  if ([fr isKindOfClass: [NSText class]] && [fr isFieldEditor] && [fr delegate] != nil)
+    return [fr delegate];
+  return fr;
+}
+
+/* The plane sits in the key loop just before this view: the window's
+   initial first responder, or the next view that can take focus when it
+   cannot (disabled, hidden). A view being edited counts as able, since
+   canBecomeKeyView is false for the field that holds the field editor. */
+static NSView *
+croFirstKeyView(NSWindow *w)
+{
+  NSView *v = [w initialFirstResponder];
+
+  if (v == nil)
+    return [[w contentView] nextValidKeyView];
+  if (v == croLogicalResponder(w) || [v canBecomeKeyView])
+    return v;
+  return [v nextValidKeyView];
+}
+
+/* WIN-02: Tab onto and off the identity plane, and its keys. YES if the
+   event was used. */
+static BOOL
+croIdentityFocusKey(NSWindow *w, CromaticaWindowDecorationView *dv, NSEvent *e)
+{
+  NSString *ch = [e charactersIgnoringModifiers];
+  unichar c = [ch length] ? [ch characterAtIndex: 0] : 0;
+  NSUInteger mods = [e modifierFlags] & (NSShiftKeyMask | NSControlKeyMask | NSAlternateKeyMask | NSCommandKeyMask);
+  BOOL tab = (c == '\t' || c == NSBackTabCharacter) && (mods & ~NSShiftKeyMask) == 0;
+  BOOL back = tab && (c == NSBackTabCharacter || (mods & NSShiftKeyMask));
+  NSView *first;
+
+  if (![dv identityFocusable])
+    return NO;
+  if ([dv identityFocused])
+    {
+      if ([w firstResponder] != (NSResponder *)w)
+        {
+          [dv setIdentityFocused: NO];      /* something else took focus */
+          return NO;
+        }
+      if (mods == 0 && (c == '\r' || c == 3 || c == ' ' || c == NSDownArrowFunctionKey))
+        {
+          [dv openAppMenuWithKeyboard: YES];
+          return YES;
+        }
+      if (tab || (mods == 0 && c == 0x1b))
+        {
+          first = croFirstKeyView(w);
+          [dv setIdentityFocused: NO];
+          [w makeFirstResponder: back ? ([first previousValidKeyView] ?: first) : first];
+          return YES;
+        }
+      return NO;
+    }
+  if (!tab)
+    return NO;
+  first = croFirstKeyView(w);
+  if (first == nil)
+    return NO;
+  {
+    id fr = croLogicalResponder(w);
+    BOOL onto = back ? (fr == first)
+                     : ([fr isKindOfClass: [NSView class]] && [(NSView *)fr nextValidKeyView] == first
+                        && fr != first);
+    if (onto || fr == (id)w || fr == nil)
+      {
+        if ([[w firstResponder] isKindOfClass: [NSText class]])
+          [w endEditingFor: nil];
+        [dv setIdentityFocused: YES];
+        return YES;
+      }
+  }
+  return NO;
+}
+
 static void
 croWindowSendEvent(id self, SEL _cmd, NSEvent *e)
 {
+  if ([e type] == NSKeyDown)
+    {
+      NSView *frameView = [[(NSWindow *)self contentView] superview];
+      if ([frameView isKindOfClass: [CromaticaWindowDecorationView class]])
+        {
+          CromaticaWindowDecorationView *dv = (CromaticaWindowDecorationView *)frameView;
+          NSString *ch = [e charactersIgnoringModifiers];
+          unichar c = [ch length] ? [ch characterAtIndex: 0] : 0;
+          NSUInteger mods = [e modifierFlags] & (NSControlKeyMask | NSAlternateKeyMask | NSCommandKeyMask);
+          id before;
+
+          if (croIdentityFocusKey(self, dv, e))
+            return;
+          /* the end of a key loop that does not wrap: a Tab that left
+             the first responder where it was moves focus onto the plane
+             (not in a text view, where Tab is text) */
+          if ((c == '\t' || c == NSBackTabCharacter) && mods == 0 && [dv identityFocusable]
+              && ![dv identityFocused])
+            {
+              before = croLogicalResponder(self);
+              ((void (*)(id, SEL, NSEvent *))stockWindowSendEvent)(self, _cmd, e);
+              if (croLogicalResponder(self) == before
+                  && !([[self firstResponder] isKindOfClass: [NSTextView class]]
+                       && ![(NSTextView *)[self firstResponder] isFieldEditor]))
+                [dv setIdentityFocused: YES];
+              return;
+            }
+        }
+    }
+  if ([e type] == NSLeftMouseDown)
+    {
+      NSView *frameView = [[(NSWindow *)self contentView] superview];
+      if ([frameView isKindOfClass: [CromaticaWindowDecorationView class]])
+        [(CromaticaWindowDecorationView *)frameView setIdentityFocused: NO];
+    }
   if ([e type] == NSKeyDown
       && ([e modifierFlags] & (NSShiftKeyMask | NSControlKeyMask | NSAlternateKeyMask | NSCommandKeyMask)) == 0)
     {

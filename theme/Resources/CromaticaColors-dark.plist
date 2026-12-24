@@ -1,6 +1,6 @@
 {
   accentTextColor = "#FFFDF6";
-  alternateRowBackgroundColor = "#161B1C";
+  alternateRowBackgroundColor = "#1B2122";
   alternateSelectedControlColor = "#2D5257";
   alternateSelectedControlTextColor = "#E9EEEA";
   controlAccentColor = "#276878";
@@ -26,6 +26,8 @@
   croCinnabarShade = "#631C13";
   croCinnabarTint = "#342320";
   croContent = "#161B1C";
+  croErrorBorder = "#E1482D";
+  croErrorText = "#FF9479";
   croField = "#111617";
   croFieldDisabled = "#202627";
   croFieldReadOnly = "#1B2122";
@@ -79,6 +81,7 @@
   croSaffronTint = "#383124";
   croSheet = "#283031";
   croSidebar = "#1F2826";
+  croSuccessText = "#8DBA6E";
   croToolbarBottom = "#1F2526";
   croToolbarTop = "#232A2B";
   croTrack = "#2E3536";
@@ -86,6 +89,7 @@
   croWarningText = "#DA9121";
   croWindow = "#22292A";
   disabledControlTextColor = "#E9EEEA66";
+  errorTextColor = "#FF9479";
   gridColor = "#E9EEEA12";
   headerColor = "#232A2B";
   headerTextColor = "#E9EEEA";
@@ -113,6 +117,7 @@
   textColor = "#E9EEEA";
   toolTipColor = "#283031";
   toolTipTextColor = "#E9EEEA";
+  warningTextColor = "#DA9121";
   windowBackgroundColor = "#22292A";
   windowFrameColor = "#22292A";
   windowFrameTextColor = "#E9EEEA";

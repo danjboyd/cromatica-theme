@@ -80,6 +80,12 @@ TEXT_PAIRS = [  # (label, foreground key, background key, minimum)
     ("secondary text on window chrome", "secondaryLabelColor", "croWindow", 4.5),
     ("muted text on content", "croMuted", "croContent", 4.5),
     ("link on content", "croLink", "croContent", 4.5),
+    ("error text on content", "croErrorText", "croContent", 4.5),
+    ("error text on chrome", "croErrorText", "croWindow", 4.5),
+    ("success text on content", "croSuccessText", "croContent", 4.5),
+    ("success text on chrome", "croSuccessText", "croWindow", 4.5),
+    ("warning text on content", "croWarningText", "croContent", 4.5),
+    ("error border on content", "croErrorBorder", "croContent", 3.0),
     ("tooltip text", "toolTipTextColor", "toolTipColor", 4.5),
     ("header text", "headerTextColor", "headerColor", 4.5),
     ("focus ring against content (non-text)", "croFocus", "croContent", 3.0),
@@ -130,6 +136,8 @@ def main():
     for appearance, cfile, sfile, hcfile in (
             ("light", "CromaticaColors.plist", "CromaticaStates.plist", None),
             ("dark", "CromaticaColors-dark.plist", "CromaticaStates-dark.plist", None),
+            ("light, accessible labels (TOK-11)", "CromaticaColors.plist", "CromaticaStates-a11y.plist",
+             "CromaticaColors-a11y.plist"),
             ("high contrast light", "CromaticaColors.plist", "CromaticaStates-hc.plist", "CromaticaColors-hc.plist"),
             ("high contrast dark", "CromaticaColors-dark.plist", "CromaticaStates-hc-dark.plist",
              "CromaticaColors-hc-dark.plist")):
@@ -137,12 +145,12 @@ def main():
         if hcfile:
             colors.update(parse_colors(hcfile))
         rows, fails, reported, findings = audit(appearance, colors, parse_states(sfile),
-                                                7.0 if hcfile else 4.5)
+                                                7.0 if hcfile and "high" in appearance else 4.5)
         total_fail += len(fails)
         out += ["## %s" % appearance[0].upper() + appearance[1:], "",
                 "**%d pairs, %d fail%s.**" % (len(rows), len(fails),
                                               "" if not reported else
-                                              "; %d below 4.5:1 by the owner's CON-01 label rule (reported, TOK-11 setting pending)" % len(reported)),
+                                              "; %d below 4.5:1 by the owner's CON-01 label rule (reported; the TOK-11 accessible labels setting fixes them)" % len(reported)),
                 "", "| Pair | Foreground | Background | Ratio | Needs | Result |", "|---|---|---|---|---|---|"]
         for label, fg, bg, r, need, status in rows:
             out.append("| %s | `%s` | `%s` | %.2f | %.1f | %s |" % (label, fg, bg, r, need, status))

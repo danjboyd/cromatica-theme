@@ -8,6 +8,7 @@ extern BOOL CromaticaIsDark(void);   /* CromaticaTheme.m */
 @end
 
 extern BOOL CromaticaIsHighContrast(void);
+extern BOOL CromaticaAccessibleLabels(void);
 #import "CromaticaPerf.h"
 #include <math.h>
 
@@ -175,7 +176,8 @@ static const CGFloat K = 0.5522847498;
     {
       NSString *name = CromaticaIsHighContrast()
         ? (CromaticaIsDark() ? @"CromaticaStates-hc-dark" : @"CromaticaStates-hc")
-        : (CromaticaIsDark() ? @"CromaticaStates-dark" : @"CromaticaStates");
+        : (CromaticaIsDark() ? @"CromaticaStates-dark"
+           : (CromaticaAccessibleLabels() ? @"CromaticaStates-a11y" : @"CromaticaStates"));
       NSString *path = [bundle pathForResource: name ofType: @"plist"];
 
       _states = RETAIN(path ? [NSDictionary dictionaryWithContentsOfFile: path] : nil);
