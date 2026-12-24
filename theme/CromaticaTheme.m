@@ -1802,7 +1802,7 @@ croSegSeam(NSRect group, CGFloat top, BOOL fl, CGFloat H, CGFloat a, CGFloat m, 
     column.size.width = NSMaxX(group) - NSMinX(column);
 
   if (seg >= 0 && [cell isKindOfClass: [NSSegmentedCell class]]
-      && [(NSSegmentedCell *)cell segmentCount] > 1)
+      && [(NSSegmentedCell *)cell segmentCount] > 0)
     {
       NSSegmentedCell *c = (NSSegmentedCell *)cell;
       NSInteger n = [c segmentCount];
@@ -3067,7 +3067,8 @@ croFieldHasFocus(NSView *view)
       /* CMP-13 focus: border #163E45 plus a 1 pt ring, 2 pt in all, kept
          inside the frame (outside is clipped). High contrast: TOK-13 item
          4. Inside Trellis, Trellis lays the ring itself. */
-      if (enabled && editable && croFieldHasFocus(view) && !inTrellisWindow(view))
+      /* Trellis draws rings for buttons, segments and rows, not for fields. */
+      if (enabled && editable && croFieldHasFocus(view))
         {
           if (CromaticaIsHighContrast())
             cromaticaStrokeFocus(frame, NO, [view isFlipped], 1.0);

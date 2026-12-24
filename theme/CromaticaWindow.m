@@ -651,6 +651,8 @@ static const CGFloat CroPlaneMaxW = 320;
     {
       if ([it view] != nil)
         sum += [it minSize].width + 20;
+      else if ([[it itemIdentifier] isEqualToString: NSToolbarFlexibleSpaceItemIdentifier])
+        continue;           /* its back view is as wide as it's stretched */
       else if ([it respondsToSelector: @selector(_backView)])
         sum += NSWidth([[it performSelector: @selector(_backView)] frame]);
     }
