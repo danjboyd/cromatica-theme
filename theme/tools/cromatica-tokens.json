@@ -766,7 +766,7 @@
     "--tr-surface": "#FFFEFB",
     "--tr-sidebar": "#DAE1D7",
     "--tr-border": "#D2D3CC",
-    "--tr-muted": "#5E6C6E",
+    "--tr-muted": "#566466",
     "--tr-hover-fill": "#D3E7E3",
     "--tr-pressed-fill": "#BFD9D4",
     "--tr-danger": "#A42314",

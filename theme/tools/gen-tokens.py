@@ -199,7 +199,7 @@ def cro_keys(N, C, M, F, dark):
         "croRule": "#2A3133" if dark else "#E3E4DF",
         "croRuleStrong": "#323A3C" if dark else "#DCDFDB",
         "croSidebar": N["sidebar"]["stops"][0] if isinstance(N["sidebar"], dict) else N["sidebar"],
-        "croMuted": "#A3ACA9" if dark else "#5E6C6E",
+        "croMuted": "#A3ACA9" if dark else "#566466",
         "croHighlight": M["selActive"], "croHighlightText": C["ink"],
         # Trellis's hover and pressed layers (--tr-hover-fill/-pressed-fill)
         # are drawn over a button's icon and a row's content, as state

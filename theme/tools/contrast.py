@@ -79,6 +79,14 @@ TEXT_PAIRS = [  # (label, foreground key, background key, minimum)
     ("secondary text on content", "secondaryLabelColor", "croContent", 4.5),
     ("secondary text on window chrome", "secondaryLabelColor", "croWindow", 4.5),
     ("muted text on content", "croMuted", "croContent", 4.5),
+    # small muted captions on tinted surfaces (Vault's sign-in names on the
+    # sidebar, password-manager 2026-12-29): 4.21 on the sidebar at #5E6C6E
+    ("muted text on sidebar", "croMuted", "croSidebar", 4.5),
+    ("muted text on window chrome", "croMuted", "croWindow", 4.5),
+    ("muted text on petrol tint", "croMuted", "croPetrolTint", 4.5),
+    ("muted text on card head", "croMuted", "croCardHead", 4.5),
+    ("muted text on inspector", "croMuted", "croInspector", 4.5),
+    ("secondary text on sidebar", "secondaryLabelColor", "croSidebar", 4.5),
     ("link on content", "croLink", "croContent", 4.5),
     ("error text on content", "croErrorText", "croContent", 4.5),
     ("error text on chrome", "croErrorText", "croWindow", 4.5),

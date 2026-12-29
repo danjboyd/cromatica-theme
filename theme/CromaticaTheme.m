@@ -959,11 +959,71 @@ croRectIsDrawn(NSRect r)
   return NO;
 }
 
+/* CMP-25: libs-gui draws a disabled scroller (nothing to scroll: the
+ * document fits) with its knob-slot cell only, not -drawScrollerRect:.
+ * Cromatica draws no slot, rule or arrows then, as Adwaita and WinUI do
+ * (aimanager-next 2026-12-29: an empty track beside a short chat): the
+ * scroller is not opaque while disabled and draws nothing, so the
+ * surface behind it shows. */
+@interface CromaticaEmptySlotCell : NSCell
+@end
+@implementation CromaticaEmptySlotCell
+- (void) drawWithFrame: (NSRect)frame inView: (NSView *)view
+{
+  /* nothing: the scroller isn't opaque while disabled (below), so what
+     is behind it shows */
+}
+@end
+
+static IMP stockScrollerIsOpaque = NULL;
+static IMP stockScrollerSetEnabled = NULL;
+
+/* libs-gui's NSScroller keeps its enabled state in a private flag that
+   -isEnabled (NSControl's, from the cell) doesn't report, so the theme
+   notes it from -setEnabled:, which every scroller's -initWithFrame:
+   calls with NO. Not retained: a reused address is reset by that call. */
+static NSHashTable *croDisabledScrollers = nil;
+
+BOOL
+CromaticaScrollerDisabled(NSScroller *s)
+{
+  return croDisabledScrollers != nil && [croDisabledScrollers containsObject: s];
+}
+
+static BOOL
+croScrollerIsOpaque(id self, SEL _cmd)
+{
+  if (CromaticaScrollerDisabled(self))
+    return NO;
+  return ((BOOL (*)(id, SEL))stockScrollerIsOpaque)(self, _cmd);
+}
+
+/* The scroll view draws its rule beside the scroller before libs-gui
+   enables or disables the scroller (on a knob proportion change), so a
+   change redraws the scroller's column of the scroll view, rule included. */
+static void
+croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
+{
+  BOOL was = !CromaticaScrollerDisabled(self);
+
+  if (croDisabledScrollers == nil)
+    croDisabledScrollers = [[NSHashTable alloc] initWithOptions: NSPointerFunctionsOpaqueMemory
+                                                               | NSPointerFunctionsOpaquePersonality
+                                                       capacity: 16];
+  if (flag)
+    [croDisabledScrollers removeObject: self];
+  else
+    [croDisabledScrollers addObject: self];
+  ((void (*)(id, SEL, BOOL))stockScrollerSetEnabled)(self, _cmd, flag);
+  if (was != flag && [[self superview] isKindOfClass: [NSScrollView class]])
+    [[self superview] setNeedsDisplayInRect: NSInsetRect([(NSView *)self frame], -1, -1)];
+}
+
 @implementation CromaticaTheme
 
 + (NSString *) cromaticaVersion
 {
-  return @"0.1.0-dev";
+  return @"0.1.0";
 }
 
 - (id) initWithBundle: (NSBundle *)bundle
@@ -1179,6 +1239,12 @@ croRectIsDrawn(NSRect r)
   CRO_PERF_END("ActPath");
   CRO_PERF_BEGIN("ActAlert");
   CromaticaAlertActivate();
+  if (stockScrollerIsOpaque == NULL)
+    stockScrollerIsOpaque = method_setImplementation(
+      class_getInstanceMethod([NSScroller class], @selector(isOpaque)), (IMP)croScrollerIsOpaque);
+  if (stockScrollerSetEnabled == NULL)
+    stockScrollerSetEnabled = method_setImplementation(
+      class_getInstanceMethod([NSScroller class], @selector(setEnabled:)), (IMP)croScrollerSetEnabled);
   CRO_PERF_END("ActAlert");
   CRO_PERF_BEGIN("ActFilePanel");
   CromaticaFilePanelActivate();
@@ -1221,6 +1287,18 @@ croRectIsDrawn(NSRect r)
   CromaticaWindowDeactivate();
   CromaticaPathDeactivate();
   CromaticaAlertDeactivate();
+  if (stockScrollerIsOpaque != NULL)
+    {
+      method_setImplementation(class_getInstanceMethod([NSScroller class], @selector(isOpaque)),
+                               stockScrollerIsOpaque);
+      stockScrollerIsOpaque = NULL;
+    }
+  if (stockScrollerSetEnabled != NULL)
+    {
+      method_setImplementation(class_getInstanceMethod([NSScroller class], @selector(setEnabled:)),
+                               stockScrollerSetEnabled);
+      stockScrollerSetEnabled = NULL;
+    }
   CromaticaFilePanelDeactivate();
   CromaticaTokenDeactivate();
   CromaticaKindsDeactivate();
@@ -1462,7 +1540,7 @@ CromaticaIsOnToggle(NSCell *cell)
      35% inside the silhouette, while its window is active. */
   if ([cell isKindOfClass: [NSButtonCell class]] && [cell isEnabled]
       && [[(NSButtonCell *)cell keyEquivalent] isEqualToString: @"\r"]
-      && ([[view window] isKeyWindow] || [[view window] isMainWindow])
+      && [view window] != nil && !croWindowInactive(view)
       && !CromaticaIsHighContrast())
     {
       NSRect r = frame;
@@ -1774,8 +1852,55 @@ cromaticaStepperBox(NSRect frame)
   NSRect b = [view bounds];
   NSSize ring = [self sizeForBorderType: NSBezelBorder];
   NSInteger i;
+  NSBezierPath *keep = nil;
 
-  [super drawScrollViewRect: rect inView: view];
+  /* CMP-25: no rule beside a scroller with nothing to scroll (it draws
+     nothing, see croScrollerIsOpaque): super's 1 pt inner rule is
+     clipped away there, unless it lies on the outer border. */
+  if ([view isKindOfClass: [NSScrollView class]]
+      && ![[NSUserDefaults standardUserDefaults] boolForKey: @"GSScrollViewNoInnerBorder"])
+    {
+      NSScrollView *sv = (NSScrollView *)view;
+      CGFloat w = [NSScroller scrollerWidth];
+      BOOL bordered = [sv borderType] != NSNoBorder;
+      NSRect cut[2];
+      int n = 0, k;
+
+      if ([sv hasVerticalScroller] && CromaticaScrollerDisabled([sv verticalScroller]))
+        {
+          NSRect f = [[sv verticalScroller] frame];
+          NSInterfaceStyle st = NSInterfaceStyleForKey(@"NSScrollViewInterfaceStyle", nil);
+          CGFloat x = (st == NSMacintoshInterfaceStyle || st == NSWindows95InterfaceStyle)
+            ? NSMinX(f) - 1.0 : NSMinX(f) + w;
+
+          if (!bordered || (x > NSMinX(b) && x + 1.0 < NSMaxX(b)))
+            cut[n++] = NSMakeRect(x, NSMinY(f), 1.0, NSHeight(f));
+        }
+      if ([sv hasHorizontalScroller] && CromaticaScrollerDisabled([sv horizontalScroller]))
+        {
+          NSRect f = [[sv horizontalScroller] frame];
+          CGFloat y = [sv isFlipped] ? NSMinY(f) - 1.0 : NSMinY(f) + w + 1.0;
+
+          if (!bordered || (y > NSMinY(b) && y + 1.0 < NSMaxY(b)))
+            cut[n++] = NSMakeRect(NSMinX(f), y, NSWidth(f), 1.0);
+        }
+      if (n > 0)
+        {
+          keep = [NSBezierPath bezierPathWithRect: b];
+          for (k = 0; k < n; k++)
+            [keep appendBezierPathWithRect: cut[k]];
+          [keep setWindingRule: NSEvenOddWindingRule];
+        }
+    }
+  if (keep != nil)
+    {
+      [NSGraphicsContext saveGraphicsState];
+      [keep addClip];
+      [super drawScrollViewRect: rect inView: view];
+      [NSGraphicsContext restoreGraphicsState];
+    }
+  else
+    [super drawScrollViewRect: rect inView: view];
   if (![view isKindOfClass: [NSScrollView class]]
       || [(NSScrollView *)view borderType] != NSBezelBorder)
     return;
@@ -1803,6 +1928,12 @@ cromaticaStepperBox(NSRect frame)
                            : (s == CromaticaPressed || s == CromaticaHover ? s : CromaticaNormal);
 
   [[self painter] paintFamily: @"ivory" state: s inRect: frame flipped: fl pressable: YES];
+  /* An icon-only pull-down (a header's ⋯, Trellis <button kind="menu"
+   * icon=> without a title) is an icon button: no opener, no chevron;
+   * the cell draws its icon. */
+  if ([cell pullsDown] && [[cell title] length] == 0 && [cell numberOfItems] > 0
+      && [[cell itemAtIndex: 0] image] != nil)
+    return;
 
   /* The painter keeps 2 pt below the surface for its shadow. */
   body.size.height -= 2.0;
@@ -1851,32 +1982,91 @@ cromaticaStepperBox(NSRect frame)
  * action bar's per-command colours, -[TRActionBar trellisToneForSegment:]),
  * else petrol when selected and ivory otherwise. Tones map as the pack's
  * tags do. */
+/* A view switcher (select-one or select-any) rather than an action bar
+   (momentary commands). */
+static BOOL
+croSegIsSwitcher(NSSegmentedCell *c)
+{
+  NSSegmentSwitchTracking m = [c trackingMode];
+  return m == NSSegmentSwitchTrackingSelectOne || m == NSSegmentSwitchTrackingSelectAny;
+}
+
+/* Top-bar prototype (top-bar-1229): a view switcher may show its selected
+   segment in a family chosen by what it switches (Daniel #13917, relayed;
+   #13922: vanilla Trellis, styling in the pack). Trellis's <view-switcher
+   kind="scope"> (which items: Mine | Everyone) and kind="view" (how they
+   are shown: Table | List) reach the control as -tr-theme-style from
+   Cromatica's pack kinds: CromaticaSwitchScope -> olive, CromaticaSwitchView
+   -> aubergine. No app colour hints or label matching. Off by default
+   (CMP-07 / TOK-04.control: petrol) until Daniel amends the spec;
+   CromaticaSwitcherTones YES turns it on. */
+static BOOL
+croSwitcherTonesOn(void)
+{
+  return [[NSUserDefaults standardUserDefaults] boolForKey: @"CromaticaSwitcherTones"];
+}
+
+static NSString *
+croSwitcherFamily(NSView *view)
+{
+  NSString *st = nil;
+
+  if (!croSwitcherTonesOn() || ![view respondsToSelector: @selector(GSThemeStyle)])
+    return nil;
+  st = [(id)view GSThemeStyle];
+  if ([st isEqualToString: @"CromaticaSwitchScope"])
+    return @"olive";
+  if ([st isEqualToString: @"CromaticaSwitchView"])
+    return @"aubergine";
+  return nil;
+}
+
+/* Segment i's command tone (action bars: -trellisToneForSegment:). */
+static NSString *
+croSegTone(NSView *view, NSInteger i)
+{
+  SEL toneSel = @selector(trellisToneForSegment:);
+  id tone = nil;
+
+  if ([view respondsToSelector: toneSel])
+    tone = ((id (*)(id, SEL, NSInteger))[view methodForSelector: toneSel])(view, toneSel, i);
+  return [tone isKindOfClass: [NSString class]] ? tone : nil;
+}
+
 static NSString *
 croSegFamily(NSSegmentedCell *c, NSView *view, NSInteger i)
 {
   static NSDictionary *tones = nil;
-  SEL toneSel = @selector(trellisToneForSegment:);
+  NSString *f;
 
   if (tones == nil)
     tones = RETAIN(([NSDictionary dictionaryWithObjectsAndKeys:
       @"ivory", @"neutral", @"petrol", @"info", @"petrol", @"accent",
       @"olive", @"success", @"saffron", @"warning", @"cinnabar", @"error",
       @"aubergine", @"draft", @"aubergine", @"attention", nil]));
-  if ([view respondsToSelector: toneSel])
+  if (croSegIsSwitcher(c))
     {
-      id tone = ((id (*)(id, SEL, NSInteger))[view methodForSelector: toneSel])(view, toneSel, i);
-      NSString *f = [tone isKindOfClass: [NSString class]] ? [tones objectForKey: tone] : nil;
-      if (f != nil)
-        return f;
+      /* A switcher's family colours only its selected segment. */
+      if (![c isSelectedForSegment: i])
+        return @"ivory";
+      f = croSwitcherFamily(view);
+      return f != nil ? f : @"petrol";
     }
+  f = [tones objectForKey: croSegTone(view, i)];
+  if (f != nil)
+    return f;
   return [c isSelectedForSegment: i] ? @"petrol" : @"ivory";
 }
 
-/* A toned segment (an action-bar command) shows its selection as pressed. */
+/* A toned segment (an action-bar command) shows its selection as pressed.
+   A view switcher's tone is its selection colour, not a command colour. */
 static BOOL
 croSegToned(NSView *view, NSInteger i)
 {
   SEL toneSel = @selector(trellisToneForSegment:);
+  if ([view isKindOfClass: [NSSegmentedControl class]]
+      && croSegIsSwitcher([(NSSegmentedControl *)view cell]))
+    return NO;
   return [view respondsToSelector: toneSel]
     && ((id (*)(id, SEL, NSInteger))[view methodForSelector: toneSel])(view, toneSel, i) != nil;
 }
@@ -2815,6 +3005,13 @@ croCtxScreenPoint(NSEvent *e)
                     : [e locationInWindow];
 }
 
+/* A screen point in view v's coordinates (points, also when scaled). */
+static NSPoint
+croCtxViewPoint(NSView *v, NSPoint screen)
+{
+  return [v convertPoint: [[v window] convertScreenToBase: screen] fromView: nil];
+}
+
 /* MOT-05b: context menus fade in, 100 ms ease-out, started before any
  * tracking.
  *
@@ -2830,7 +3027,13 @@ croCtxScreenPoint(NSEvent *e)
  *     inside it is tracked by the stock loop (its release chooses the
  *     item under it), a press outside closes the menu and is used up;
  *   - keys while open: Escape closes, Up and Down move the highlight,
- *     Return, Enter or Space chooses the highlighted item. */
+ *     Return, Enter or Space chooses the highlighted item;
+ *   - hover while open: the row under the pointer lights (not separators
+ *     or disabled rows; none outside the menu). The pointer takes the
+ *     highlight only once it has moved 1 pt or more, in points, from where
+ *     it was last accepted, so small moves add up and a keyboard highlight
+ *     stays until the pointer really moves (a key resets the reference).
+ *     The window's earlier mouse-moved setting comes back on every exit. */
 - (void) rightMouseDisplay: (NSMenu *)menu forEvent: (NSEvent *)theEvent
 {
   NSMenuView *mv = [menu menuRepresentation];
@@ -2841,6 +3044,8 @@ croCtxScreenPoint(NSEvent *e)
     | NSLeftMouseDownMask | NSRightMouseDownMask | NSKeyDownMask | NSAppKitDefinedMask;
   NSEvent *e;
   NSInteger chosen = -1;
+  BOOL hadMoved;
+  NSPoint ref;
 
   if ([mv isHorizontal])
     return;
@@ -2878,16 +3083,38 @@ croCtxScreenPoint(NSEvent *e)
       break;
     }
 
-  /* open: wait for the next press or key */
+  /* open: wait for the next press or key; the pointer moves the highlight */
+  hadMoved = [mw acceptsMouseMovedEvents];
+  ref = [mv convertPoint: [mw mouseLocationOutsideOfEventStream] fromView: nil];
+  [mw setAcceptsMouseMovedEvents: YES];
+  NS_DURING
   while ([menu isTransient] && [mw isVisible])
     {
       e = [NSApp nextEventMatchingMask: NSLeftMouseDownMask | NSRightMouseDownMask
                                         | NSKeyDownMask | NSAppKitDefinedMask
+                                        | NSMouseMovedMask
                              untilDate: [NSDate distantFuture]
                                 inMode: NSEventTrackingRunLoopMode dequeue: YES];
       if ([e type] == NSAppKitDefined)
         {
           [[e window] sendEvent: e];
+          continue;
+        }
+      if ([e type] == NSMouseMoved)
+        {
+          NSPoint q = croCtxViewPoint(mv, croCtxScreenPoint(e));
+          NSInteger i = -1;
+
+          if (fabs(q.x - ref.x) < 1 && fabs(q.y - ref.y) < 1)
+            continue;
+          ref = q;
+          if (NSPointInRect(q, [mv bounds]))
+            i = [mv indexOfItemAtPoint: q];
+          if (i >= 0 && ([[menu itemAtIndex: i] isSeparatorItem]
+                         || ![[menu itemAtIndex: i] isEnabled]))
+            i = -1;
+          if (i != [mv highlightedItemIndex])
+            [mv setHighlightedItemIndex: i];
           continue;
         }
       if ([e type] == NSKeyDown)
@@ -2896,6 +3123,7 @@ croCtxScreenPoint(NSEvent *e)
           unichar c = [ch length] ? [ch characterAtIndex: 0] : 0;
           NSInteger n = [menu numberOfItems], i = [mv highlightedItemIndex], k;
 
+          ref = [mv convertPoint: [mw mouseLocationOutsideOfEventStream] fromView: nil];
           if (c == 0x1b)
             break;
           if (c == NSUpArrowFunctionKey || c == NSDownArrowFunctionKey)
@@ -2919,14 +3147,24 @@ croCtxScreenPoint(NSEvent *e)
             }
           continue;
         }
-      if (NSPointInRect([mw convertScreenToBase: croCtxScreenPoint(e)],
-                        [[mw contentView] frame]))
+      /* inside test in points: a scaled window's base coordinates are
+         device pixels, its content view's bounds are points */
+      if (NSPointInRect([[mw contentView] convertPoint:
+                           [mw convertScreenToBase: croCtxScreenPoint(e)] fromView: nil],
+                        [[mw contentView] bounds]))
         {
           [mv mouseDown: croCtxRetarget(e, mw)];
           break;
         }
       break;   /* a press outside closes the menu, and is used up */
     }
+  NS_HANDLER
+    {
+      [mw setAcceptsMouseMovedEvents: hadMoved];
+      [localException raise];
+    }
+  NS_ENDHANDLER
+  [mw setAcceptsMouseMovedEvents: hadMoved];
   [mv setHighlightedItemIndex: -1];
   if ([menu isTransient])
     [menu closeTransient];
@@ -3053,6 +3291,13 @@ croCtxScreenPoint(NSEvent *e)
  * Arrows stay where the toolkit puts them (inherited), drawn as plain
  * 8 pt chevrons at ink 45% with no button chrome. */
 - (float) defaultScrollerWidth { return 14; }
+
+/* Returned owned, as GSTheme's is: NSScroller keeps it in a static
+   without retaining it. */
+- (NSCell *) cellForScrollerKnobSlot: (BOOL)horizontal
+{
+  return [CromaticaEmptySlotCell new];
+}
 
 - (void) drawScrollerRect: (NSRect)rect
                    inView: (NSView *)view

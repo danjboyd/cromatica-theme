@@ -382,6 +382,50 @@ croIsTextPush(NSButtonCell *c)
  * boxes and radios keep their own layout. */
 static IMP stockButtonTitle;
 
+/* The label colour of a push button in a coloured style. */
+static NSAttributedString *
+croFamilyLabel(NSButtonCell *c, NSAttributedString *t, NSView *v)
+{
+  /* CMP-02/03 and CromaticaSuggested: a plain AppKit button given a
+     coloured style by -setGSThemeStyle: (not a Trellis button, whose pack
+     colours its label) takes the family's label colour, not ink (found
+     by the Files demo's Empty Trash, 2026-12-22). */
+  if ([t length] > 0 && [v respondsToSelector: @selector(GSThemeStyle)])
+    {
+      NSString *st = [v GSThemeStyle];
+      NSString *fam = nil;
+      if ([st isEqualToString: @"CromaticaPrimary"] || [st isEqualToString: @"CromaticaDestructive"])
+        fam = @"cinnabar";
+      else if ([st isEqualToString: @"CromaticaSuggested"] || CromaticaIsOnToggle(c))
+        fam = @"petrol";               /* CMP-05: an on toggle is petrol */
+      if (fam != nil)
+        {
+          /* INA-01: the muted inactive surface (CromaticaTheme
+             -drawButton:) carries an ink label, the active one white */
+          /* the same test as the face (CROMATICA_DEBUG_INACTIVE too) */
+          BOOL active = !CromaticaViewInInactiveWindow(v);
+          /* the face mutes only in its normal state (CromaticaTheme
+             -drawButton:): an on toggle or a pressed button keeps its
+             colour in an inactive window, so it keeps the white label
+             (a checked filter chip read ink on petrol) */
+          if (!active && ([c state] == NSOnState || [c isHighlighted]))
+            active = YES;
+          /* nor does a disabled one (croColouredState): it keeps the
+             active label at 0.78, not ink on its dim face (#785 item 5:
+             Observatory's Save changes, dark, inactive: 1.8:1) */
+          if (!active && ![c isEnabled])
+            active = YES;
+          NSColor *col = [[GSTheme theme] cromaticaLabelColorForFamily: fam active: active];
+          NSMutableAttributedString *m = [[t mutableCopy] autorelease];
+          if (![c isEnabled])
+            col = [col colorWithAlphaComponent: 0.78];
+          [m addAttribute: NSForegroundColorAttributeName value: col range: NSMakeRange(0, [m length])];
+          t = m;
+        }
+    }
+  return t;
+}
+
 static NSRect
 croButtonTitle(id self, SEL _cmd, NSAttributedString *t, NSRect f, NSView *v)
 {
@@ -391,7 +435,11 @@ croButtonTitle(id self, SEL _cmd, NSAttributedString *t, NSRect f, NSView *v)
   CGFloat H, o, desc, cap, capMidLibs, want, dy;
 
   if ([t length] == 0 || ![v isKindOfClass: [NSButton class]] || !croIsTextPush(c))
-    return ((NSRect (*)(id, SEL, NSAttributedString *, NSRect, NSView *))stockButtonTitle)(self, _cmd, t, f, v);
+    /* a coloured button that isn't a text push for GEO-05 (the stock
+       Save panel's OK has no bezel style set) still takes its family's
+       label: controlTextColor read ink on cinnabar (#785 item 7) */
+    return ((NSRect (*)(id, SEL, NSAttributedString *, NSRect, NSView *))stockButtonTitle)(self, _cmd,
+             [v isKindOfClass: [NSButton class]] && [c isBordered] ? croFamilyLabel(c, t, v) : t, f, v);
   font = [t attribute: NSFontAttributeName atIndex: 0 effectiveRange: NULL] ?: [c font];
   b = [v bounds];
   H = NSHeight(b);
@@ -404,38 +452,7 @@ croButtonTitle(id self, SEL _cmd, NSAttributedString *t, NSRect f, NSView *v)
       [m addAttribute: NSFontAttributeName value: font range: NSMakeRange(0, [m length])];
       t = m;
     }
-  /* CMP-02/03 and CromaticaSuggested: a plain AppKit button given a
-     coloured style by -setGSThemeStyle: (not a Trellis button, whose pack
-     colours its label) takes the family's label colour, not ink (found
-     by the Files demo's Empty Trash, 2026-12-22). */
-  if ([v respondsToSelector: @selector(GSThemeStyle)])
-    {
-      NSString *st = [v GSThemeStyle];
-      NSString *fam = nil;
-      if ([st isEqualToString: @"CromaticaPrimary"] || [st isEqualToString: @"CromaticaDestructive"])
-        fam = @"cinnabar";
-      else if ([st isEqualToString: @"CromaticaSuggested"] || CromaticaIsOnToggle(c))
-        fam = @"petrol";               /* CMP-05: an on toggle is petrol */
-      if (fam != nil)
-        {
-          /* INA-01: the muted inactive surface (CromaticaTheme
-             -drawButton:) carries an ink label, the active one white */
-          NSWindow *w = [v window];
-          BOOL active = w == nil || [w isKeyWindow] || [w isMainWindow];
-          /* the face mutes only in its normal state (CromaticaTheme
-             -drawButton:): an on toggle or a pressed button keeps its
-             colour in an inactive window, so it keeps the white label
-             (a checked filter chip read ink on petrol) */
-          if (!active && ([c state] == NSOnState || [c isHighlighted]))
-            active = YES;
-          NSColor *col = [[GSTheme theme] cromaticaLabelColorForFamily: fam active: active];
-          NSMutableAttributedString *m = [[t mutableCopy] autorelease];
-          if (![c isEnabled])
-            col = [col colorWithAlphaComponent: 0.78];
-          [m addAttribute: NSForegroundColorAttributeName value: col range: NSMakeRange(0, [m length])];
-          t = m;
-        }
-    }
+  t = croFamilyLabel(c, t, v);
   o = (MIN(3.2, 0.09 * H) - MIN(1.4, 0.045 * H)) / 2;
   desc = -[font descender]; cap = [font capHeight];
   if (cap <= 0)
@@ -654,9 +671,12 @@ croButtonImage(id self, SEL _cmd, NSImage *img, NSRect f, NSView *v)
             ? @"cinnabar" : [st isEqualToString: @"CromaticaSuggested"] ? @"petrol" : nil;
           if (fam != nil)
             {
-              NSWindow *w = [v window];
+              /* the face's rule (croButtonTitle): an on, pressed or
+                 disabled button keeps its colour, so its active label */
               col = [[GSTheme theme] cromaticaLabelColorForFamily: fam
-                                                          active: w == nil || [w isKeyWindow] || [w isMainWindow]];
+                                                          active: !CromaticaViewInInactiveWindow(v)
+                                                                  || [c state] == NSOnState || [c isHighlighted]
+                                                                  || ![c isEnabled]];
             }
         }
       if (col == nil)

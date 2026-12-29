@@ -18,6 +18,59 @@
 @end
 
 static NSMapTable *runningFades = nil;   /* window -> CromaticaFade */
+static NSHashTable *snapshotWindows = nil;   /* close-fade ghosts still on screen */
+
+/* A menu's own window, or one of the close-fade ghosts. */
+static BOOL
+croIsMenuOrSnapshot(NSWindow *w)
+{
+  NSView *cv = [w contentView];
+  NSEnumerator *en;
+  NSView *sv;
+
+  if ([snapshotWindows containsObject: w] || [cv isKindOfClass: [NSMenuView class]])
+    return YES;
+  en = [[cv subviews] objectEnumerator];
+  while ((sv = [en nextObject]) != nil)
+    if ([sv isKindOfClass: [NSMenuView class]])
+      return YES;
+  return NO;
+}
+
+/* MOT-05d: a ghost that leaves the screen uncovers the windows under it;
+ * mark that part of each visible app window for display (screen -> window
+ * base -> frame view, rounded out, clipped to bounds). Without a
+ * compositor the uncovered area was not always repainted, and the
+ * ghost's last picture stayed on the window beneath. All of the app's
+ * windows are checked, panels included ([NSApp orderedWindows] leaves
+ * NSPanels out). Marks only: no display, flush or sync. */
+static void
+croRedrawUnder(NSRect screen)
+{
+  NSEnumerator *en = [[NSApp windows] objectEnumerator];   /* panels too: orderedWindows omits them */
+  NSWindow *w;
+
+  if (NSIsEmptyRect(screen))
+    return;
+  while ((w = [en nextObject]) != nil)
+    {
+      NSRect clip, r;
+      NSView *fv;
+
+      if (![w isVisible] || croIsMenuOrSnapshot(w))
+        continue;
+      clip = NSIntersectionRect(screen, [w frame]);
+      if (NSIsEmptyRect(clip))
+        continue;
+      fv = [[w contentView] superview];
+      if (fv == nil)
+        fv = [w contentView];
+      r = [fv convertRect: [w convertRectFromScreen: clip] fromView: nil];
+      r = NSIntersectionRect(NSIntegralRect(r), [fv bounds]);
+      if (!NSIsEmptyRect(r))
+        [fv setNeedsDisplayInRect: r];
+    }
+}
 
 @implementation CromaticaFade
 - (void) tick: (NSTimer *)t
@@ -48,7 +101,11 @@ static NSMapTable *runningFades = nil;   /* window -> CromaticaFade */
     [window setFrameOrigin: origin];
   if (ghost)
     {
+      NSRect gone = [window frame];   /* before it leaves the screen */
+
       [window orderOut: nil];
+      [snapshotWindows removeObject: window];
+      croRedrawUnder(gone);
       AUTORELEASE(window);   /* created by +fadeOutSnapshotOfWindow: */
     }
   [self stop];
@@ -230,6 +287,9 @@ motionScale(void)
   [iv setImage: img];
   [g setContentView: iv];
   [g setAlphaValue: [window alphaValue]];
+  if (snapshotWindows == nil)
+    snapshotWindows = RETAIN([NSHashTable hashTableWithOptions: NSPointerFunctionsObjectPointerPersonality]);
+  [snapshotWindows addObject: g];
   [g orderFront: nil];
   if (runningFades == nil)
     runningFades = RETAIN([NSMapTable mapTableWithKeyOptions: NSMapTableObjectPointerPersonality

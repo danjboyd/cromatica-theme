@@ -506,6 +506,8 @@ enum { CroPartNone = 0, CroPartPlane, CroPartMin, CroPartMax, CroPartClose };
   NSString *_pwTitle, *_pwSub;   /* planeWidth cache: its inputs ... */
   CGFloat _pwFrameW, _pwTools, _pwVal;   /* ... and result */
   BOOL _idFocus;           /* WIN-02: the identity plane has keyboard focus */
+  NSView *_headerBar;      /* a Trellis header bar in the tool zone (not retained: Trellis owns it) */
+  NSView *_titleItem;      /* its slot="title" item, hidden: the plane shows it */
 }
 - (void) openAppMenuWithKeyboard: (BOOL)keyboard;
 - (BOOL) identityFocusable;
@@ -517,6 +519,8 @@ enum { CroPartNone = 0, CroPartPlane, CroPartMin, CroPartMax, CroPartClose };
 - (BOOL) hostsToolbar;
 - (void) hoverFromEvent;
 - (void) addPartToolTips;
+- (BOOL) takeHeaderBar: (NSView *)bar;
+- (void) placeHeaderBar;
 @end
 
 /* ---- accessibility (informal NSAccessibility protocol) ---------------
@@ -581,6 +585,53 @@ croA11y(id parent, NSString *role, NSString *label, NSRect frame, BOOL enabled)
   e->_frame = frame;
   e->_enabled = enabled;
   return e;
+}
+
+/* A Trellis header bar's title item (slot="title": AIManager Next's agent
+ * menu) is drawn by the plane: its text is the plane's title, and a click
+ * on the plane opens its menu. The item is a wrapper around a button or a
+ * pop-up button. */
+static NSButton *
+croTitleItemButton(NSView *item)
+{
+  if ([item isKindOfClass: [NSButton class]])
+    return (NSButton *)item;
+  for (NSView *v in [item subviews])
+    {
+      NSButton *b = croTitleItemButton(v);
+      if (b != nil)
+        return b;
+    }
+  return nil;
+}
+
+static NSString *
+croTitleItemText(NSView *item)
+{
+  NSButton *b = croTitleItemButton(item);
+
+  /* a pull-down's face is its first item; a pop-up's, its choice */
+  if ([b isKindOfClass: [NSPopUpButton class]] && ![(NSPopUpButton *)b pullsDown])
+    return [(NSPopUpButton *)b titleOfSelectedItem] ?: [b title];
+  return [b title];
+}
+
+/* The bar's items and slots, asked by selector: TRHeaderBarView is
+ * Trellis's class, and an older Trellis has no -itemSlots. */
+static NSView *
+croHeaderTitleItem(NSView *bar)
+{
+  NSArray *items, *slots;
+  NSUInteger i;
+
+  if (![bar respondsToSelector: @selector(items)] || ![bar respondsToSelector: @selector(itemSlots)])
+    return nil;
+  items = [bar performSelector: @selector(items)];
+  slots = [bar performSelector: @selector(itemSlots)];
+  for (i = 0; i < [items count] && i < [slots count]; i++)
+    if ([[slots objectAtIndex: i] isEqualToString: @"title"])
+      return [items objectAtIndex: i];
+  return nil;
 }
 
 @implementation CromaticaWindowDecorationView
@@ -675,6 +726,12 @@ croA11y(id parent, NSString *role, NSString *label, NSRect frame, BOOL enabled)
 {
   if ([self isFilePanel])
     return [window performSelector: @selector(cromaticaFilePanelVerb)];
+  if (_titleItem != nil)
+    {
+      NSString *t = croTitleItemText(_titleItem);
+      if ([t length])
+        return t;
+    }
   return [self appName];
 }
 
@@ -727,6 +784,8 @@ croA11y(id parent, NSString *role, NSString *label, NSRect frame, BOOL enabled)
  * The subtitle still ends in an ellipsis beyond that (TYP-02b). Cached
  * on its inputs: the header draws and hit-tests call it often. */
 static const CGFloat CroPlaneMaxW = 320;
+static const CGFloat CroPlaneMinWHeader = 160;   /* 90 pt of title + 70 */
+static const CGFloat CroHeaderBarGap = 30;       /* plane edge to a header bar */
 
 /* What the header toolbar needs with every item at its minimum width, as
  * GSToolbarView counts it (an item with a view: minSize + 2 x 10 inset;
@@ -738,6 +797,13 @@ static const CGFloat CroPlaneMaxW = 320;
   NSToolbarItem *it;
   CGFloat sum = 0;
 
+  /* A Trellis header bar at its natural width: the subtitle gives way
+     before the bar folds its search into a button */
+  if (_headerBar != nil && [_headerBar respondsToSelector: @selector(naturalSize)])
+    {
+      NSSize (*ns)(id, SEL) = (NSSize (*)(id, SEL))[_headerBar methodForSelector: @selector(naturalSize)];
+      return ns(_headerBar, @selector(naturalSize)).width;
+    }
   if (tb == nil || ![tb isVisible] || !hasToolbar || ![self hostsToolbar])
     return 0;
   e = [[tb items] objectEnumerator];
@@ -756,7 +822,7 @@ static const CGFloat CroPlaneMaxW = 320;
 - (CGFloat) planeWidth
 {
   NSString *title = [self appTitle], *sub = [self subtitle];
-  CGFloat frameW = NSWidth([self frame]);
+  CGFloat frameW = NSWidth([self bounds]);   /* points: the frame is in device pixels when scaled */
   NSDictionary *a;
   CGFloat w, need, cap, tH, sH, y, lo = 0, hi = 1, t = 0.5;
   int i;
@@ -796,6 +862,19 @@ static const CGFloat CroPlaneMaxW = 320;
         cap = MIN(cap, frameW - 172 - 46 - tools);
       if (need > w)
         w = MAX(w, MIN(need, cap));
+    }
+  /* A Trellis header bar keeps at least its compact width (search as
+     its button, primaries icon-only, nothing overflowed; its minimum
+     where Trellis has no -compactSize): the title gives way first, down
+     to about 90 pt of text, with an ellipsis (aimanager-next, 2026-12-28:
+     agent names run to 40 characters, windows down to 420 pt) */
+  if (_headerBar != nil)
+    {
+      SEL sel = [_headerBar respondsToSelector: @selector(compactSize)] ? @selector(compactSize)
+              : [_headerBar respondsToSelector: @selector(minimumSize)] ? @selector(minimumSize) : NULL;
+      NSSize (*ms)(id, SEL) = sel ? (NSSize (*)(id, SEL))[_headerBar methodForSelector: sel] : NULL;
+      CGFloat room = ms ? frameW - 172 - CroHeaderBarGap - ms(_headerBar, sel).width : frameW;
+      w = MIN(w, MAX(CroPlaneMinWHeader, floor(room)));
     }
   ASSIGN(_pwTitle, title ?: @"");
   ASSIGN(_pwSub, sub);
@@ -1134,6 +1213,8 @@ static const CGFloat CroPlaneMaxW = 320;
 
   if ([self planeWidth] != oldW && hasToolbar && [self hostsToolbar] && [tv superview] == self)
     [self placeToolbarView: tv];
+  if ([self planeWidth] != oldW && _headerBar != nil)
+    [self placeHeaderBar];
   [self setNeedsDisplayInRect: titleBarRect];
 }
 
@@ -1380,6 +1461,9 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
     : [[(id)[GSTheme theme] painter] labelColorForFamily: CromaticaAppFamily() state: CromaticaInactive];
   ta = [NSDictionary dictionaryWithObjectsAndKeys: tf, NSFontAttributeName, text,
                      NSForegroundColorAttributeName, nil];
+  /* a title wider than the plane leaves room for the chevron (6 + 14)
+   * and the curve (30), and ends in an ellipsis */
+  title = croTruncated(title, ta, w - 70);
   ts = [title sizeWithAttributes: ta];
   {
     NSPoint o = [self h2v: 20 : blockTop + tH];
@@ -1582,7 +1666,9 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
 - (NSRect) toolZoneRect
 {
   CGFloat W = NSWidth([self bounds]);
-  CGFloat x0 = [self planeWidth] + 46;
+  /* a Trellis header bar starts 16 pt nearer the curve: its items sit
+     lower than the curve's overhang, and narrow windows need the room */
+  CGFloat x0 = [self planeWidth] + (_headerBar != nil ? CroHeaderBarGap : 46);
   CGFloat x1 = [self regionCount] == 0 ? W - 16 : W - 172;
   CGFloat h = W < 640 ? 30 : 34;
   NSPoint bl = [self h2v: x0 : (CroHeaderH + h) / 2];
@@ -1662,6 +1748,67 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
   [self setNeedsDisplayInRect: titleBarRect];
 }
 
+/* A Trellis header bar (-setGSThemeTitlebarHeaderView:, Trellis 0.13.7):
+ * the whole header in the tool zone, between the plane and the window
+ * buttons, instead of a toolbar; its slot="title" item goes into the
+ * plane. nil gives it back. */
+- (BOOL) takeHeaderBar: (NSView *)bar
+{
+  if (bar == nil)
+    {
+      if (_titleItem != nil)
+        [_titleItem setHidden: NO];
+      _titleItem = nil;
+      if (_headerBar != nil && [_headerBar superview] == self)
+        [_headerBar removeFromSuperviewWithoutNeedingDisplay];
+      _headerBar = nil;
+      DESTROY(_pwTitle);
+      [self setNeedsDisplayInRect: titleBarRect];
+      return YES;
+    }
+  if (![self hostsToolbar])
+    return NO;
+  if (_headerBar != nil && _headerBar != bar)
+    [self takeHeaderBar: nil];
+  _headerBar = bar;
+  _titleItem = croHeaderTitleItem(bar);
+  [_titleItem setHidden: YES];
+  [self addSubview: bar];
+  DESTROY(_pwTitle);   /* the plane's width follows the title */
+  [self placeHeaderBar];
+  return YES;
+}
+
+/* A resize places the bar before the header draws at the new width
+ * (-layout came after one draw with the old frame). */
+- (void) resizeSubviewsWithOldSize: (NSSize)oldSize
+{
+  [super resizeSubviewsWithOldSize: oldSize];
+  if (_headerBar != nil)
+    [self placeHeaderBar];
+}
+
+/* The bar fills the tool zone, centred in the header at its natural
+ * height (it lays its own items out when its frame is set). */
+- (void) placeHeaderBar
+{
+  NSRect z;
+  CGFloat h;
+
+  if (_headerBar == nil)
+    return;
+  z = [self toolZoneRect];
+  h = NSHeight([_headerBar frame]);
+  if ([_headerBar respondsToSelector: @selector(naturalSize)])
+    {
+      NSSize (*ns)(id, SEL) = (NSSize (*)(id, SEL))[_headerBar methodForSelector: @selector(naturalSize)];
+      h = ns(_headerBar, @selector(naturalSize)).height;
+    }
+  h = MIN(MAX(h, 1), CroHeaderH - 4);
+  [_headerBar setFrame: NSMakeRect(NSMinX(z), floor(NSMidY(z) - h / 2), NSWidth(z), h)];
+  [self setNeedsDisplayInRect: titleBarRect];
+}
+
 - (void) adjustToolbarView: (GSToolbarView *)tv
 {
   if ([self hostsToolbar] && [tv superview] == self)
@@ -1673,6 +1820,13 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
 - (void) layout
 {
   GSToolbarView *tv = [[window toolbar] _toolbarView];
+
+  if (_headerBar != nil)
+    {
+      [super layout];
+      [self placeHeaderBar];
+      return;
+    }
 
   if (hasToolbar && [self hostsToolbar] && [tv superview] == self)
     {
@@ -1866,9 +2020,63 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
         [window performClose: self];
         break;
       case CroPartPlane:
-        [self openAppMenu];
+        if (_titleItem != nil)
+          [self openTitleItemMenu];
+        else
+          [self openAppMenu];
         break;
     }
+}
+
+/* The title item's menu, attached to the plane's bottom-left corner as
+ * the app menu is; an item without a menu is clicked. */
+- (void) openTitleItemMenu
+{
+  NSButton *b = croTitleItemButton(_titleItem);
+  NSMenu *m = [b isKindOfClass: [NSPopUpButton class]] ? [(NSPopUpButton *)b menu] : [b menu];
+
+  /* a pull-down (<button kind="menu">) keeps its face in item 0: show
+     the rest */
+  if ([b isKindOfClass: [NSPopUpButton class]] && [(NSPopUpButton *)b pullsDown] && [m numberOfItems] > 1)
+    {
+      NSMenu *rest = AUTORELEASE([[NSMenu alloc] initWithTitle: [m title]]);
+      NSInteger i;
+
+      [rest setAutoenablesItems: [m autoenablesItems]];   /* Trellis enables its own */
+      for (i = 1; i < [m numberOfItems]; i++)
+        {
+          NSMenuItem *o = [m itemAtIndex: i], *c = AUTORELEASE([o copy]);
+          [c setTarget: [o target]];
+          [c setAction: [o action]];
+          [c setEnabled: [o isEnabled]];
+          [rest addItem: c];
+        }
+      m = rest;
+    }
+
+  if (m == nil || [m numberOfItems] == 0)
+    {
+      [b performClick: self];
+      return;
+    }
+  _menuOpen = YES;
+  [self setNeedsDisplayInRect: titleBarRect];
+  [window displayIfNeeded];
+  {
+    /* as a context menu at the plane's bottom-left corner: libs-gui's
+       -popUpMenuPositioningItem:… ended at once after the click's release */
+    NSPoint at = [self convertPoint: [self h2v: 0 : CroHeaderH] toView: nil];
+    NSEvent *ev = [NSEvent mouseEventWithType: NSRightMouseDown location: at
+                                modifierFlags: 0 timestamp: [[NSApp currentEvent] timestamp]
+                                 windowNumber: [window windowNumber] context: nil
+                                  eventNumber: 0 clickCount: 1 pressure: 1];
+    [NSMenu popUpContextMenu: m withEvent: ev forView: self];
+  }
+  _menuOpen = NO;
+  [self setNeedsDisplayInRect: titleBarRect];
+  /* a pop-up button shows the choice: the plane's title follows it */
+  DESTROY(_pwTitle);
+  [self placeHeaderBar];
 }
 
 /* Track a press on a part until release; act when released over it. */
@@ -3251,6 +3459,49 @@ croToolbarOpaque(id self, SEL _cmd)
   return ((BOOL (*)(id, SEL))stockToolbarOpaque)(self, _cmd);
 }
 
+/* Trellis's theme hooks on the window (TRThemeWindowHooks): Cromatica
+ * takes a header bar into its title bar. Added to NSWindow while the
+ * theme is active; with another theme's decoration they say NO. */
+static IMP stockHeaderView = NULL, stockHeaderLayout = NULL;
+static BOOL croAddedHeaderView = NO, croAddedHeaderLayout = NO;
+
+static BOOL
+croSetHeaderView(id self, SEL _cmd, NSView *bar)
+{
+  NSView *fv = [[(NSWindow *)self contentView] superview];
+
+  if ([fv isKindOfClass: [CromaticaWindowDecorationView class]]
+      && [[GSTheme theme] isKindOfClass: NSClassFromString(@"CromaticaTheme")])
+    return [(CromaticaWindowDecorationView *)fv takeHeaderBar: bar];
+  if (stockHeaderView != NULL)
+    return ((BOOL (*)(id, SEL, NSView *))stockHeaderView)(self, _cmd, bar);
+  return NO;
+}
+
+static void
+croHeaderNeedsLayout(id self, SEL _cmd, NSView *bar)
+{
+  NSView *fv = [[(NSWindow *)self contentView] superview];
+
+  if ([fv isKindOfClass: [CromaticaWindowDecorationView class]])
+    [(CromaticaWindowDecorationView *)fv placeHeaderBar];
+  else if (stockHeaderLayout != NULL)
+    ((void (*)(id, SEL, NSView *))stockHeaderLayout)(self, _cmd, bar);
+}
+
+static void
+croHook(SEL sel, IMP imp, const char *types, IMP *stock, BOOL *added)
+{
+  Method m = class_getInstanceMethod([NSWindow class], sel);
+
+  if (*added || *stock != NULL)
+    return;
+  if (m == NULL)
+    *added = class_addMethod([NSWindow class], sel, imp, types);
+  else if (method_getImplementation(m) != imp)
+    *stock = method_setImplementation(m, imp);
+}
+
 static void
 croSwap(Class c, SEL sel, IMP imp, IMP *stock)
 {
@@ -3967,6 +4218,14 @@ croUnobserveActive(void)
 void
 CromaticaWindowActivate(void)
 {
+  {
+    static char types[16];
+    snprintf(types, sizeof(types), "%s@:@", @encode(BOOL));
+    croHook(@selector(setGSThemeTitlebarHeaderView:), (IMP)croSetHeaderView, types,
+            &stockHeaderView, &croAddedHeaderView);
+  }
+  croHook(@selector(headerViewNeedsLayout:), (IMP)croHeaderNeedsLayout, "v@:@",
+          &stockHeaderLayout, &croAddedHeaderLayout);
   croObserveActive();
   croObserveSheets();
   croMarkMenuPanels();
@@ -3998,6 +4257,9 @@ CromaticaWindowDeactivate(void)
   croUnswap([GSToolbarView class], @selector(drawRect:), &stockToolbarDraw);
   croUnswap([GSToolbarView class], @selector(isOpaque), &stockToolbarOpaque);
   /* the added -hitTest: passes straight through when the theme is off */
+  croUnswap([NSWindow class], @selector(setGSThemeTitlebarHeaderView:), &stockHeaderView);
+  croUnswap([NSWindow class], @selector(headerViewNeedsLayout:), &stockHeaderLayout);
+  /* a hook Cromatica added stays, and says NO under another theme */
 }
 
 /* ---- theme side ------------------------------------------------------- */

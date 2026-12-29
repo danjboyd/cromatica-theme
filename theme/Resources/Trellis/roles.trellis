@@ -11,7 +11,7 @@
 --tr-surface: -tr-system(croContent, #FFFEFB);
 --tr-sidebar: -tr-system(croSidebar, #DDE4DB);
 --tr-border: -tr-system(croRing, #D2D3CC);
---tr-muted: -tr-system(croMuted, #5E6C6E);
+--tr-muted: -tr-system(croMuted, #566466);
 --tr-hover-fill: -tr-system(croHoverFill, #195D6C2B);
 --tr-pressed-fill: -tr-system(croPressedFill, #195D6C42);
 --tr-danger: -tr-system(croErrorText, #A42314);
@@ -79,7 +79,7 @@
 --tr-cro-highlight-secondary: -tr-system(croHighlightSecondary, #172C30AD);
 --tr-cro-message: -tr-system(croMessage, #172C30D1);
 --tr-cro-sidebar: -tr-system(croSidebar, #DDE4DB);
---tr-cro-muted: -tr-system(croMuted, #5E6C6E);
+--tr-cro-muted: -tr-system(croMuted, #566466);
 --tr-cro-highlight: -tr-system(croHighlight, #C9E3DF);
 --tr-cro-highlight-text: -tr-system(croHighlightText, #172C30);
 --tr-cro-warning-text: -tr-system(croWarningText, #8A5200);
@@ -337,12 +337,20 @@ align-items: center; justify-content: center; flex-shrink: 0; }
 <kind element="button" name="undo">font-family: "Cromatica Sans"; font-weight: 500</kind>
 <kind element="button" name="primary">-tr-theme-style: CromaticaPrimary; color: var(--tr-cro-on-colour); font-family: "Cromatica Sans"; font-weight: 500</kind>
 <kind element="button" name="destructive">-tr-theme-style: CromaticaDestructive; color: var(--tr-cro-on-colour); font-family: "Cromatica Sans"; font-weight: 500</kind>
+<kind element="header-button" name="secondary">height: 34px</kind>
+<kind element="header-button" name="menu">height: 34px</kind>
+<kind element="header-button" name="primary">height: 34px</kind>
+<kind element="header-field" name="search">height: 34px</kind>
+<kind element="header-view-switcher" name="default">height: 34px</kind>
 <kind element="action-bar" name="default">height: 30px</kind>
-<kind element="view-switcher" name="default">height: 30px</kind>
+<kind element="view-switcher" name="default">height: 30px; -tr-theme-style: CromaticaSwitchView</kind>
+<kind element="view-switcher" name="scope">height: 30px; -tr-theme-style: CromaticaSwitchScope</kind>
 <kind element="button" name="toolbar">background-color: transparent; border-radius: 3px; padding: 4px 8px; color: var(--tr-cro-ink)</kind>
 <kind element="button" name="toolbar-checked">background-color: var(--tr-cro-highlight); color: var(--tr-cro-highlight-text)</kind>
 <kind element="button" name="pill">font-family: "Cromatica Sans"; font-weight: 500</kind>
 <kind element="button" name="pill-checked">-tr-theme-style: CromaticaSuggested; color: var(--tr-cro-on-colour)</kind>
+<kind element="button" name="default-checked">-tr-theme-style: CromaticaSuggested; color: var(--tr-cro-on-colour); font-family: "Cromatica Sans"; font-weight: 500</kind>
+<kind element="button" name="secondary-checked">-tr-theme-style: CromaticaSuggested; color: var(--tr-cro-on-colour); font-family: "Cromatica Sans"; font-weight: 500</kind>
 <kind element="textarea" name="document">background-color: var(--tr-cro-editor); padding: 16px 24px</kind>
 <kind element="textarea" name="quote">background-color: var(--tr-cro-editor); color: var(--tr-cro-muted); padding: 8px 24px</kind>
 <kind element="split-pane" name="sidebar">background-color: var(--tr-cro-sidebar)</kind>

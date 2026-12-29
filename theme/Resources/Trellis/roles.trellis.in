@@ -311,8 +311,14 @@
 <kind element="button" name="destructive">-tr-theme-style: CromaticaDestructive; color: var(--tr-cro-on-colour); font-family: "Cromatica Sans"; font-weight: 500</kind>
 <!-- CMP-07 command bars and view switchers: 30 pt (Daniel's Mail
      mockup, ask 13726). Older Trellis ignores these. -->
+<kind element="header-button" name="secondary">height: 34px</kind>
+<kind element="header-button" name="menu">height: 34px</kind>
+<kind element="header-button" name="primary">height: 34px</kind>
+<kind element="header-field" name="search">height: 34px</kind>
+<kind element="header-view-switcher" name="default">height: 34px</kind>
 <kind element="action-bar" name="default">height: 30px</kind>
-<kind element="view-switcher" name="default">height: 30px</kind>
+<kind element="view-switcher" name="default">height: 30px; -tr-theme-style: CromaticaSwitchView</kind>
+<kind element="view-switcher" name="scope">height: 30px; -tr-theme-style: CromaticaSwitchScope</kind>
 <!-- CMP-05 toggle (Trellis <button kind="pill" checked=>: filter chips):
      the native push button, so the theme draws the Cromatica silhouette in
      ivory; on, the control accent (petrol, TOK-04.control). Never a pill
@@ -328,6 +334,8 @@
 <kind element="button" name="toolbar-checked">background-color: var(--tr-cro-highlight); color: var(--tr-cro-highlight-text)</kind>
 <kind element="button" name="pill">font-family: "Cromatica Sans"; font-weight: 500</kind>
 <kind element="button" name="pill-checked">-tr-theme-style: CromaticaSuggested; color: var(--tr-cro-on-colour)</kind>
+<kind element="button" name="default-checked">-tr-theme-style: CromaticaSuggested; color: var(--tr-cro-on-colour); font-family: "Cromatica Sans"; font-weight: 500</kind>
+<kind element="button" name="secondary-checked">-tr-theme-style: CromaticaSuggested; color: var(--tr-cro-on-colour); font-family: "Cromatica Sans"; font-weight: 500</kind>
 <!-- CMP-16: a composer's page (textarea kind=document, and the quoted
      message under it, kind=quote: one sheet of paper) is the white
      editor surface, not the window behind it; DLG-04 / TOK-02.inspector:
