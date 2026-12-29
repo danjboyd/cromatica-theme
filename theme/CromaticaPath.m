@@ -27,6 +27,7 @@
 #import <GNUstepGUI/GSTheme.h>
 #import <objc/runtime.h>
 #import "CromaticaPainter.h"
+#import "CromaticaPlaces.h"
 
 extern BOOL CromaticaIsHighContrast(void);
 extern CGFloat CromaticaSeamX(CGFloat m, CGFloat H, CGFloat y);
@@ -156,6 +157,18 @@ croGlyphPath(NSString *name)
   if ([name isEqualToString: @"download"]) return "M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10";
   if ([name isEqualToString: @"image"])    return "M2.5 3h11v10h-11zM2.5 11l3.5-3.5 3 3 2-2 2.5 2.5";
   if ([name isEqualToString: @"trash"])    return "M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.7 9h5.6l.7-9";
+  if ([name isEqualToString: @"back"])     return "M10 3.5 5.5 8 10 12.5";
+  if ([name isEqualToString: @"forward"])  return "M6 3.5 10.5 8 6 12.5";
+  if ([name isEqualToString: @"sidebar"])  return "M2.5 3h11v10h-11zM6.5 3v10M3.8 5.5h1.4M3.8 7.5h1.4";
+  if ([name isEqualToString: @"eye"])      return "M1.8 8C3.4 5.2 5.5 3.8 8 3.8s4.6 1.4 6.2 4.2C12.6 10.8 10.5 12.2 8 12.2S3.4 10.8 1.8 8zM8 6.4a1.6 1.6 0 1 0 .01 0";
+  if ([name isEqualToString: @"drive"])    return "M2.5 9.5h11v3.5h-11zM3.5 9.5 5 3.5h6l1.5 6M11 11.3h.01";
+  if ([name isEqualToString: @"desktop"])  return "M2 3h12v8H2zM6 14h4M8 11v3";
+  if ([name isEqualToString: @"music"])    return "M5.6 12V3.6l7.8-1.6v8.4M5.6 12C5.6 12.9 4.9 13.6 4 13.6C3.1 13.6 2.4 12.9 2.4 12C2.4 11.1 3.1 10.4 4 10.4C4.9 10.4 5.6 11.1 5.6 12zM13.4 10.4C13.4 11.3 12.7 12 11.8 12C10.9 12 10.2 11.3 10.2 10.4C10.2 9.5 10.9 8.8 11.8 8.8C12.7 8.8 13.4 9.5 13.4 10.4z";
+  if ([name isEqualToString: @"video"])    return "M2 4h9v8H2zM11 7l3.5-2v6L11 9";
+  if ([name isEqualToString: @"pin"])      return "M4.5 2h7v12L8 11l-3.5 3z";
+  if ([name isEqualToString: @"network"])  return "M2.5 2.5h11v4h-11zM2.5 9.5h11v4h-11zM5 4.5h.01M5 11.5h.01";
+  if ([name isEqualToString: @"clock"])    return "M13.5 8C13.5 11 11 13.5 8 13.5C5 13.5 2.5 11 2.5 8C2.5 5 5 2.5 8 2.5C11 2.5 13.5 5 13.5 8zM8 5v3.2l2.2 1.4";
+  if ([name isEqualToString: @"eject"])    return "M3.5 9.5 8 4l4.5 5.5zM3.5 12.5h9";
   return "M2 4h4.2l1.6 1.6H14V13H2z";   /* folder */
 }
 
@@ -177,35 +190,65 @@ croDrawGlyph(NSString *name, NSPoint c, BOOL flipped, NSColor *colour)
   [p stroke];
 }
 
+void
+CromaticaDrawGlyph(NSString *name, NSPoint c, BOOL flipped, NSColor *colour)
+{
+  croDrawGlyph(name, c, flipped, colour);
+}
+
 /* ---- places (PLC, §16) -------------------------------------------------- */
 
 static NSString *
 croPlaceFamily(NSString *path, NSString **label, NSString **glyph)
 {
-  static NSString *const subs[][3] = {
-    { @"Documents", @"olive", @"doc" },
-    { @"Downloads", @"aubergine", @"download" },
-    { @"Pictures", @"saffron", @"image" },
-    { @".local/share/Trash", @"cinnabar", @"trash" },
-  };
   NSString *home = [NSHomeDirectory() stringByStandardizingPath];
   unsigned i;
 
   path = [path stringByStandardizingPath];
+  /* the user folders follow user-dirs.dirs (renamed or translated);
+     the label is the folder's own name */
+  {
+    static NSString *const keys[][3] = {
+      { @"DOCUMENTS", @"olive", @"doc" },
+      { @"DOWNLOAD", @"aubergine", @"download" },
+      { @"PICTURES", @"saffron", @"image" },
+    };
+    for (i = 0; i < sizeof(keys) / sizeof(keys[0]); i++)
+      {
+        NSString *u = CromaticaUserDir(keys[i][0]);
+        if (u != nil && ![u isEqualToString: home] && [path isEqualToString: u])
+          {
+            *label = [u lastPathComponent];
+            *glyph = keys[i][2];
+            return keys[i][1];
+          }
+      }
+  }
   if ([path isEqualToString: home])
     {
       *label = @"Home";
       *glyph = @"home";
       return @"petrol";
     }
-  for (i = 0; i < sizeof(subs) / sizeof(subs[0]); i++)
-    if ([path isEqualToString: [home stringByAppendingPathComponent: subs[i][0]]])
-      {
-        *label = (i == 3) ? @"Trash" : subs[i][0];
-        *glyph = subs[i][2];
-        return subs[i][1];
-      }
+  if ([path isEqualToString: [home stringByAppendingPathComponent: @".local/share/Trash"]])
+    {
+      *label = @"Trash";
+      *glyph = @"trash";
+      return @"cinnabar";
+    }
   return nil;
+}
+
+NSString *
+CromaticaPlaceFamily(NSString *path, NSString **label, NSString **glyph)
+{
+  NSString *l = nil, *g = nil, *f = croPlaceFamily(path, &l, &g);
+
+  if (label != NULL)
+    *label = l;
+  if (glyph != NULL)
+    *glyph = g;
+  return f;
 }
 
 static NSFont *

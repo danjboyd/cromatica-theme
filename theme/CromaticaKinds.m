@@ -47,6 +47,12 @@ croKindFamily(NSString *ext)
   return [map objectForKey: [ext lowercaseString]];
 }
 
+NSString *
+CromaticaKindFamily(NSString *ext)
+{
+  return croKindFamily(ext);
+}
+
 static NSImage *
 croKindIcon(NSString *ext)
 {

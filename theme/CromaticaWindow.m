@@ -431,6 +431,10 @@ croIsUtility(NSUInteger style)
   /* WIN-06: panels and alerts get the 44 pt header: utility windows and
    * any window that can't be miniaturised (alerts; the open and save
    * panels, which are titled and resizable only). */
+  /* The Cromatica file panels mark themselves with the unified-title bit
+   * (unused by libs-back): their header is the full 60 pt one. */
+  if (style & NSUnifiedTitleAndToolbarWindowMask)
+    return NO;
   return (style & NSUtilityWindowMask) || !(style & NSMiniaturizableWindowMask);
 }
 
@@ -507,11 +511,77 @@ enum { CroPartNone = 0, CroPartPlane, CroPartMin, CroPartMax, CroPartClose };
 - (BOOL) identityFocusable;
 - (BOOL) identityFocused;
 - (void) setIdentityFocused: (BOOL)f;
+- (BOOL) isFilePanel;
+- (NSString *) appName;
 - (BOOL) dragFromHeaderControl: (NSEvent *)event;
 - (BOOL) hostsToolbar;
 - (void) hoverFromEvent;
 - (void) addPartToolTips;
 @end
+
+/* ---- accessibility (informal NSAccessibility protocol) ---------------
+ * The header's controls and the app menu are drawn, not views, so each
+ * is answered for by a small element object. libs-gui has no screen
+ * reader bridge yet; these are what one would read, and what the demo
+ * self-tests check. They cost nothing until asked: the header tooltips
+ * that once named the controls were turned off for repaint speed. */
+@interface CroA11yElement : NSObject
+{
+@public
+  id _parent;              /* retained: the view that answers for it */
+  NSString *_role, *_label, *_help;
+  NSRect _frame;           /* in the parent's coordinates */
+  BOOL _enabled, _focused, _selected;
+  int _part;               /* decoration: CroPart*; menu: rail index */
+  int _kind;               /* 0 header part, 1 menu, 2 command, 3 list item */
+}
+@end
+
+@implementation CroA11yElement
+- (void) dealloc
+{
+  RELEASE(_parent); RELEASE(_role); RELEASE(_label); RELEASE(_help);
+  [super dealloc];
+}
+- (BOOL) isAccessibilityElement { return YES; }
+- (NSString *) accessibilityRole { return _role; }
+- (NSString *) accessibilityLabel { return _label; }
+- (NSString *) accessibilityHelp { return _help; }
+- (id) accessibilityParent { return _parent; }
+- (BOOL) isAccessibilityEnabled { return _enabled; }
+- (BOOL) isAccessibilityFocused { return _focused; }
+- (BOOL) isAccessibilitySelected { return _selected; }
+- (NSRect) accessibilityFrame
+{
+  NSView *v = _parent;
+  NSRect r = [v convertRect: _frame toView: nil];
+  return [v window] ? [[v window] convertRectToScreen: r] : r;
+}
+- (BOOL) accessibilityPerformPress
+{
+  if (!_enabled || ![_parent respondsToSelector: @selector(croA11yPress:)])
+    return NO;
+  return ((BOOL (*)(id, SEL, id))objc_msgSend)(_parent, @selector(croA11yPress:), self);
+}
+- (NSString *) description
+{
+  return [NSString stringWithFormat: @"<%@ \"%@\"%s%s%s>", _role, _label,
+                   _enabled ? "" : " disabled", _focused ? " focused" : "", _selected ? " selected" : ""];
+}
+@end
+
+static CroA11yElement *
+croA11y(id parent, NSString *role, NSString *label, NSRect frame, BOOL enabled)
+{
+  CroA11yElement *e = AUTORELEASE([CroA11yElement new]);
+
+  e->_parent = RETAIN(parent);
+  e->_role = RETAIN(role);
+  e->_label = RETAIN(label);
+  e->_frame = frame;
+  e->_enabled = enabled;
+  return e;
+}
 
 @implementation CromaticaWindowDecorationView
 
@@ -535,7 +605,17 @@ enum { CroPartNone = 0, CroPartPlane, CroPartMin, CroPartMax, CroPartClose };
 
 - (CGFloat) headerHeight
 {
-  return croIsUtility([window styleMask]) ? CroUtilityHeaderH : CroHeaderH;
+  return [self isUtility] ? CroUtilityHeaderH : CroHeaderH;
+}
+
+/* OPEN-06 (Daniel, #12900/#13767): the Cromatica Open and Save panels
+ * get a full 60 pt header whose identity plane names the action ("Open",
+ * "Save") with "in <app>" under it, in the calling app's family, and
+ * host their tools (history, path) in the header's tool zone. They keep
+ * the stock panel's style mask, so there is no triad (Escape cancels). */
+- (BOOL) isFilePanel
+{
+  return [window respondsToSelector: @selector(cromaticaFilePanelVerb)];
 }
 
 - (BOOL) isUtility
@@ -568,7 +648,7 @@ enum { CroPartNone = 0, CroPartPlane, CroPartMin, CroPartMax, CroPartClose };
 
 - (int) regionCount
 {
-  if ([self isUtility])
+  if ([self isUtility] || [self isFilePanel])
     return ([window styleMask] & NSClosableWindowMask) ? 1 : 0;
   return 3;
 }
@@ -593,6 +673,13 @@ enum { CroPartNone = 0, CroPartPlane, CroPartMin, CroPartMax, CroPartClose };
 
 - (NSString *) appTitle
 {
+  if ([self isFilePanel])
+    return [window performSelector: @selector(cromaticaFilePanelVerb)];
+  return [self appName];
+}
+
+- (NSString *) appName
+{
   NSDictionary *info = [[NSBundle mainBundle] infoDictionary];
   NSString *name = [info objectForKey: @"ApplicationName"];
 
@@ -610,6 +697,9 @@ enum { CroPartNone = 0, CroPartPlane, CroPartMin, CroPartMax, CroPartClose };
 - (NSString *) subtitle
 {
   NSString *t = [window title];
+
+  if ([self isFilePanel])
+    return [NSString stringWithFormat: @"in %@", [self appName]];
 
   if ([t length] == 0 || [t isEqualToString: [self appTitle]])
     t = nil;
@@ -857,7 +947,7 @@ static const CGFloat CroPlaneMaxW = 320;
         return CroPartMax;
       return CroPartMin;
     }
-  if (![self isUtility] && [[self planePath] containsPoint: p])
+  if (![self isUtility] && ![self isFilePanel] && [[self planePath] containsPoint: p])
     return CroPartPlane;
   return CroPartNone;
 }
@@ -991,7 +1081,7 @@ static const CGFloat CroPlaneMaxW = 320;
   static const int parts3[3] = { CroPartMin, CroPartMax, CroPartClose };
   CGFloat x = NSMinX(tv);
 
-  if (![self isUtility])
+  if (![self isUtility] && ![self isFilePanel])
     {
       NSRect pb = NSIntersectionRect([[self planePath] bounds], titleBarRect);
       pb.size.width = MAX(0, [self planeWidth] - NSMinX(pb) + NSMinX(titleBarRect));
@@ -1299,6 +1389,8 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
    * centre; turned over while the menu is open */
   cx = 20 + MIN(ts.width, w - 40) + 6;
   cy = blockTop + [tf ascender] - [tf xHeight] / 2;
+  /* a file panel's plane names the action; it opens no menu */
+  if (![self isFilePanel])
   {
     NSBezierPath *c = [NSBezierPath bezierPath];
     CGFloat d = _menuOpen ? -3.5 : 3.5;
@@ -1491,7 +1583,7 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
 {
   CGFloat W = NSWidth([self bounds]);
   CGFloat x0 = [self planeWidth] + 46;
-  CGFloat x1 = W - 172;
+  CGFloat x1 = [self regionCount] == 0 ? W - 16 : W - 172;
   CGFloat h = W < 640 ? 30 : 34;
   NSPoint bl = [self h2v: x0 : (CroHeaderH + h) / 2];
 
@@ -1783,6 +1875,7 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
 - (void) trackPart: (int)part withEvent: (NSEvent *)event
 {
   NSPoint p = [self convertPoint: [event locationInWindow] fromView: nil];
+  NSPoint start = [event locationInWindow];
   BOOL up = NO;
 
   _pressed = part;
@@ -1803,6 +1896,18 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
         {
           p = [self convertPoint: [e locationInWindow] fromView: nil];
           up = ([e type] == NSLeftMouseUp);
+          /* The title plane (the app menu's opener) moves the window
+           * when dragged 4 px, as the rest of the header does; a click
+           * still opens the menu (Daniel, 2026-12-28). */
+          if (!up && part == CroPartPlane
+              && fabs([e locationInWindow].x - start.x) + fabs([e locationInWindow].y - start.y) >= 4)
+            {
+              _pressed = CroPartNone;
+              [self setNeedsDisplayInRect: titleBarRect];
+              if (!croWMMoveResize(window, CroMoveResizeMove))
+                [self moveWindowStartingWithEvent: event];
+              return;
+            }
         }
       else
         {
@@ -1906,9 +2011,23 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
     return NO;
   hit = [self hitTest: [event locationInWindow]];   /* the frame view is the root */
   if (![hit isKindOfClass: [NSControl class]] || ![(NSControl *)hit isEnabled]
-      || [hit isKindOfClass: [NSTextField class]] || [hit isKindOfClass: [NSPopUpButton class]]
+      || [hit isKindOfClass: [NSPopUpButton class]]
       || [hit isKindOfClass: [NSTextView class]] || ![hit isDescendantOf: self])
     return NO;
+  /* A header text field (the search) waits like a button while it isn't
+   * being edited: a drag moves the window, a release replays the click
+   * and it focuses as before (Daniel, 2026-12-28). Once it's being
+   * edited, a drag selects text. */
+  if ([hit isKindOfClass: [NSTextField class]])
+    {
+      NSResponder *fr = [window firstResponder];
+
+      if (![(NSTextField *)hit isEditable] && ![(NSTextField *)hit isSelectable])
+        return NO;
+      if (fr == hit || ([fr isKindOfClass: [NSTextView class]]
+                        && [(NSTextView *)fr delegate] == (id)hit))
+        return NO;
+    }
 
   if ([hit isKindOfClass: [NSButton class]])
     {
@@ -1948,7 +2067,7 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
 
 - (void) openAppMenuWithKeyboard: (BOOL)keyboard
 {
-  if ([NSApp mainMenu] == nil || [self isUtility] || !hasTitleBar)
+  if ([NSApp mainMenu] == nil || [self isUtility] || [self isFilePanel] || !hasTitleBar)
     return;
   _menuOpen = YES;
   _hover = CroPartNone;
@@ -1987,6 +2106,91 @@ croAdjust(NSColor *c, CGFloat brightness, CGFloat saturation)
 - (BOOL) isPlanePoint: (NSPoint)p
 {
   return [self partAtPoint: p] == CroPartPlane;
+}
+
+/* ---- accessibility: the header's drawn controls ---- */
+- (BOOL) isAccessibilityElement { return NO; }
+
+- (NSArray *) accessibilityChildren
+{
+  NSMutableArray *a = [NSMutableArray array];
+  NSRect tv = [self triadViewRect];
+  int n = [self regionCount], i;
+  static const int parts3[3] = { CroPartMin, CroPartMax, CroPartClose };
+  CGFloat x = NSMinX(tv);
+
+  if (!hasTitleBar)
+    return a;
+  if (![self isUtility])
+    {
+      NSRect pb = NSIntersectionRect([[self planePath] bounds], titleBarRect);
+      CroA11yElement *e;
+
+      pb.size.width = MAX(0, [self planeWidth] - NSMinX(pb) + NSMinX(titleBarRect));
+      /* the plane names the app and opens its menu (WIN-02); the window
+         title (subtitle) is its help text, as the window title is */
+      e = croA11y(self, NSAccessibilityMenuButtonRole,
+                  [NSString stringWithFormat: @"%@ menu", [self appTitle]], pb,
+                  [NSApp mainMenu] != nil);
+      {
+        NSString *sub = [self subtitle];
+        NSString *help = sub ? [NSString stringWithFormat: @"%@; F10", sub] : @"F10";
+        ASSIGN(e->_help, help);
+      }
+      e->_focused = _idFocus;
+      e->_selected = _menuOpen;
+      e->_part = CroPartPlane;
+      [a addObject: e];
+    }
+  for (i = 0; i < n; i++)
+    {
+      int part = n == 1 ? CroPartClose : parts3[i];
+      CGFloat w = n == 1 ? NSWidth(tv) : CroRegionW[i];
+      NSString *name = part == CroPartMin ? @"Minimise" : (part == CroPartMax ? @"Maximise" : @"Close");
+      CroA11yElement *e = croA11y(self, NSAccessibilityButtonRole, name,
+                                  NSMakeRect(x, NSMinY(tv), w, NSHeight(tv)), [self partEnabled: part]);
+
+      e->_part = part;
+      [a addObject: e];
+      x += w;
+    }
+  return a;
+}
+
+- (id) accessibilityFocusedUIElement
+{
+  NSEnumerator *en;
+  CroA11yElement *e;
+
+  if (!_idFocus)
+    return nil;
+  en = [[self accessibilityChildren] objectEnumerator];
+  while ((e = [en nextObject]) != nil)
+    if (e->_focused)
+      return e;
+  return nil;
+}
+
+- (id) accessibilityHitTest: (NSPoint)screenPoint
+{
+  NSEnumerator *en = [[self accessibilityChildren] objectEnumerator];
+  CroA11yElement *e;
+
+  while ((e = [en nextObject]) != nil)
+    if (NSPointInRect(screenPoint, [e accessibilityFrame]))
+      return e;
+  return nil;
+}
+
+- (BOOL) croA11yPress: (CroA11yElement *)e
+{
+  if (![self partEnabled: e->_part])
+    return NO;
+  if (e->_part == CroPartPlane)
+    [self openAppMenuWithKeyboard: YES];
+  else
+    [self performPart: e->_part];
+  return YES;
 }
 
 @end
@@ -2476,6 +2680,68 @@ croChevron(NSPoint c, CGFloat h, NSColor *colour, CGFloat width)
   _listScroll = 0;
   [self validateSelected];
   [self setNeedsDisplay: YES];
+}
+
+
+/* ---- accessibility: rail menus, rail commands, the open list ---- */
+- (BOOL) isAccessibilityElement { return YES; }
+- (NSString *) accessibilityRole { return NSAccessibilityMenuRole; }
+- (NSString *) accessibilityLabel { return [_root title]; }
+
+- (NSArray *) accessibilityChildren
+{
+  NSMutableArray *a = [NSMutableArray array];
+  NSArray *items = [self listItems];
+  NSInteger i;
+
+  for (i = 0; i < (NSInteger)[_menus count]; i++)
+    {
+      NSMenuItem *it = [_menus objectAtIndex: i];
+      /* libs-gui declares no menu bar item role: this is its spelling */
+      CroA11yElement *e = croA11y(self, @"NSAccessibilityMenuBarItemRole", [it title],
+                                  [self railRectForMenu: i], YES);
+      e->_selected = i == _sel;
+      e->_focused = i == _sel && !_inList;
+      e->_kind = 1;
+      e->_part = (int)i;
+      [a addObject: e];
+    }
+  for (i = 0; i < (NSInteger)[_commands count]; i++)
+    {
+      NSMenuItem *it = [_commands objectAtIndex: i];
+      CroA11yElement *e = croA11y(self, NSAccessibilityMenuItemRole, [it title],
+                                  [self railRectForCommand: i], [it isEnabled]);
+      ASSIGN(e->_help, croKeyString(it));
+      e->_selected = i == _hotCommand;
+      e->_kind = 2;
+      [a addObject: e];
+    }
+  for (i = 0; i < (NSInteger)[items count]; i++)
+    {
+      NSMenuItem *it = [items objectAtIndex: i];
+      CroA11yElement *e;
+
+      if ([it isSeparatorItem])
+        continue;
+      e = croA11y(self, NSAccessibilityMenuItemRole, [it title], [self listRectForItem: i], [it isEnabled]);
+      ASSIGN(e->_help, croKeyString(it));
+      e->_selected = i == _hotItem;
+      e->_focused = i == _hotItem && _inList;
+      e->_kind = 3;
+      [a addObject: e];
+    }
+  return a;
+}
+
+/* Pressing a rail menu shows its list. Items are chosen through the
+   menu's own loop (keyboard or pointer), which dispatches after the
+   menu window is gone: not from here. */
+- (BOOL) croA11yPress: (CroA11yElement *)e
+{
+  if (e->_kind != 1)
+    return NO;
+  [self selectMenu: e->_part];
+  return YES;
 }
 
 @end
@@ -3605,6 +3871,87 @@ croObserveActive(void)
       }]);
 }
 
+/* DLG-02: focus moves into a sheet, to its default button. libs-gui
+ * gives it to the first key view instead (Cancel in a Cancel | Replace
+ * row). Only when the app chose no initial first responder and the sheet
+ * holds no editable text, where focus belongs in the field. Runs on
+ * NSWindowWillBeginSheetNotification, before the modal session makes the
+ * sheet key, so the session keeps this choice. */
+static id croSheetObserver;
+
+static BOOL
+croHasEditableText(NSView *v)
+{
+  NSEnumerator *e = [[v subviews] objectEnumerator];
+  NSView *s;
+
+  while ((s = [e nextObject]) != nil)
+    {
+      if ([s isHiddenOrHasHiddenAncestor])
+        continue;
+      if (([s isKindOfClass: [NSTextField class]] && [(NSTextField *)s isEditable] && [(NSTextField *)s isEnabled])
+          || ([s isKindOfClass: [NSTextView class]] && [(NSTextView *)s isEditable] && ![(NSTextView *)s isFieldEditor]))
+        return YES;
+      if (croHasEditableText(s))
+        return YES;
+    }
+  return NO;
+}
+
+/* The control holding cell: a cell's -controlView is set only once it
+ * has been drawn, so a sheet not yet shown has none. */
+static NSView *
+croControlForCell(NSView *v, NSCell *cell)
+{
+  NSEnumerator *e = [[v subviews] objectEnumerator];
+  NSView *s, *found;
+
+  while ((s = [e nextObject]) != nil)
+    {
+      if ([s isKindOfClass: [NSControl class]] && [(NSControl *)s cell] == cell)
+        return s;
+      if ((found = croControlForCell(s, cell)) != nil)
+        return found;
+    }
+  return nil;
+}
+
+static void
+croSheetFocus(NSWindow *sheet)
+{
+  NSCell *cell = [sheet defaultButtonCell];
+  NSView *def = cell ? croControlForCell([sheet contentView], cell) : nil;
+
+  if (sheet == nil || def == nil || [sheet initialFirstResponder] != nil
+      || [def window] != sheet || ![def canBecomeKeyView] || croHasEditableText([sheet contentView]))
+    return;
+  [sheet makeFirstResponder: def];
+}
+
+static void
+croObserveSheets(void)
+{
+  if (croSheetObserver != nil)
+    return;
+  croSheetObserver = RETAIN([[NSNotificationCenter defaultCenter]
+    addObserverForName: NSWindowWillBeginSheetNotification object: nil queue: nil
+            usingBlock: ^(NSNotification *note) {
+        NSWindow *w = [note object];
+        if ([w isKindOfClass: [NSWindow class]])
+          croSheetFocus([w attachedSheet]);
+      }]);
+}
+
+static void
+croUnobserveSheets(void)
+{
+  if (croSheetObserver != nil)
+    {
+      [[NSNotificationCenter defaultCenter] removeObserver: croSheetObserver];
+      DESTROY(croSheetObserver);
+    }
+}
+
 static void
 croUnobserveActive(void)
 {
@@ -3621,6 +3968,7 @@ void
 CromaticaWindowActivate(void)
 {
   croObserveActive();
+  croObserveSheets();
   croMarkMenuPanels();
   croSwap([NSWindow class], @selector(sendEvent:), (IMP)croWindowSendEvent, &stockWindowSendEvent);
   croSwap([NSPopUpButtonCell class], @selector(trackMouse:inRect:ofView:untilMouseUp:),
@@ -3644,6 +3992,7 @@ void
 CromaticaWindowDeactivate(void)
 {
   croUnobserveActive();
+  croUnobserveSheets();
   croUnswap([NSWindow class], @selector(sendEvent:), &stockWindowSendEvent);
   croUnswap([NSPopUpButtonCell class], @selector(trackMouse:inRect:ofView:untilMouseUp:), &stockPopUpTrack);
   croUnswap([GSToolbarView class], @selector(drawRect:), &stockToolbarDraw);

@@ -23,6 +23,8 @@
 #import "CromaticaWindow.h"
 extern BOOL CromaticaIsOnToggle(NSCell *cell);   /* CromaticaTheme.m, CMP-05 */
 extern BOOL CromaticaIsOnColourLabel(NSColor *c); /* CromaticaTheme.m, TOK-07j */
+extern BOOL CromaticaViewInInactiveWindow(NSView *v); /* CromaticaTheme.m, INA-01 */
+extern BOOL CromaticaIsDark(void);                     /* CromaticaTheme.m */
 
 static IMP stockTokenDrawInterior = NULL;
 
@@ -572,11 +574,73 @@ croTintedIcon(NSImage *img, NSColor *colour)
   return out;
 }
 
+/* INA-01: a checked checkbox or radio in an inactive window shows the
+ * muted, flat glyph with an ink mark (gen-glyphs.py, -inactive). The
+ * images libs-gui hands the cell are matched by name, or by identity
+ * with the named images, since a copy may have lost its name. Returns
+ * nil for any other image. */
+static NSImage *
+croInactiveCheckImage(NSImage *img)
+{
+  static NSDictionary *byName = nil;
+  static NSMutableDictionary *loaded = nil;
+  static NSMapTable *byImage = nil;
+  NSString *kind, *file, *path;
+  NSImage *out;
+
+  if (img == nil)
+    return nil;
+  if (byName == nil)
+    {
+      NSEnumerator *e;
+      NSString *n;
+
+      byName = [[NSDictionary alloc] initWithObjectsAndKeys:
+        @"common_SwitchOn", @"common_SwitchOn", @"common_SwitchOn", @"common_SwitchOn-dark",
+        @"common_SwitchOn", @"NSHighlightedSwitch", @"common_SwitchOn", @"GSSwitchSelected",
+        @"common_RadioOn", @"common_RadioOn", @"common_RadioOn", @"common_RadioOn-dark",
+        @"common_RadioOn", @"NSHighlightedRadioButton", @"common_RadioOn", @"GSRadioSelected", nil];
+      loaded = [NSMutableDictionary new];
+      byImage = RETAIN([NSMapTable mapTableWithKeyOptions: NSPointerFunctionsOpaqueMemory | NSPointerFunctionsOpaquePersonality
+                                             valueOptions: NSPointerFunctionsStrongMemory]);
+      e = [byName keyEnumerator];
+      while ((n = [e nextObject]) != nil)
+        {
+          NSImage *named = [NSImage imageNamed: n];
+          if (named != nil)
+            [byImage setObject: [byName objectForKey: n] forKey: named];
+        }
+    }
+  kind = [img name] ? [byName objectForKey: [img name]] : nil;
+  if (kind == nil)
+    kind = [byImage objectForKey: img];
+  if (kind == nil)
+    return nil;
+  file = [kind stringByAppendingString: CromaticaIsDark() ? @"-inactive-dark" : @"-inactive"];
+  out = [loaded objectForKey: file];
+  if (out == nil)
+    {
+      path = [[[GSTheme theme] bundle] pathForResource: file ofType: @"tiff" inDirectory: @"ThemeImages"];
+      out = path ? AUTORELEASE([[NSImage alloc] initWithContentsOfFile: path]) : nil;
+      if (out == nil)
+        return nil;
+      [out setSize: [img size]];
+      [loaded setObject: out forKey: file];
+    }
+  return out;
+}
+
 static void
 croButtonImage(id self, SEL _cmd, NSImage *img, NSRect f, NSView *v)
 {
   NSButtonCell *c = self;
 
+  if ([c state] == NSOnState && CromaticaViewInInactiveWindow(v))
+    {
+      NSImage *muted = croInactiveCheckImage(img);
+      if (muted != nil)
+        img = muted;
+    }
   if (croImageIsSymbolic(img))
     {
       NSAttributedString *t = [c attributedTitle];

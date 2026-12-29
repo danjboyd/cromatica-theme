@@ -129,6 +129,11 @@
   .tr-list-row { align-items: center; gap: 12px; min-height: 38px; padding: 4px 14px; }
   .tr-list-row-start { align-items: center; gap: var(--tr-space-xs); }
   .tr-list-row-end { align-items: center; gap: var(--tr-space-s); }
+  /* No background on the text column or meta (6e498ef made them opaque
+     against text doubling at GSScaleFactor 1.25): Trellis 44ab34e4 (Mail)
+     doesn't restyle them when a row's selection changes, so a selected
+     row showed a content-coloured block inside its highlight (mail-client,
+     2026-12-28). The doubling is a redraw issue for Trellis to fix. */
   .tr-list-row-text { flex-grow: 1; flex-shrink: 1; min-width: 0; }
   /* explicit, so a row that loses selection (or unread) goes back to ink
      at 400: Trellis keeps a colour or weight the matching rule no longer

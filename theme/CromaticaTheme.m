@@ -164,6 +164,14 @@ croWindowInactive(NSView *v)
   return w != nil && ![w isKeyWindow] && ![w isMainWindow];
 }
 
+/* The same test for the other theme files (CromaticaToken.m swaps the
+ * checked checkbox and radio images for their inactive ones). */
+BOOL
+CromaticaViewInInactiveWindow(NSView *v)
+{
+  return croWindowInactive(v);
+}
+
 /* The colour state for a coloured (non-ivory) plane in v. */
 static CromaticaSurfaceState
 croColouredState(NSView *v, CromaticaSurfaceState s)
@@ -1172,6 +1180,9 @@ croRectIsDrawn(NSRect r)
   CRO_PERF_BEGIN("ActAlert");
   CromaticaAlertActivate();
   CRO_PERF_END("ActAlert");
+  CRO_PERF_BEGIN("ActFilePanel");
+  CromaticaFilePanelActivate();
+  CRO_PERF_END("ActFilePanel");
   CRO_PERF_BEGIN("ActToken");
   CromaticaTokenActivate();
   CRO_PERF_END("ActToken");
@@ -1210,6 +1221,7 @@ croRectIsDrawn(NSRect r)
   CromaticaWindowDeactivate();
   CromaticaPathDeactivate();
   CromaticaAlertDeactivate();
+  CromaticaFilePanelDeactivate();
   CromaticaTokenDeactivate();
   CromaticaKindsDeactivate();
   CromaticaIdentityDeactivate();
@@ -1979,6 +1991,12 @@ croSegSeam(NSRect group, CGFloat top, BOOL fl, CGFloat H, CGFloat a, CGFloat m, 
       family = croSegFamily(c, controlView, seg);
       if (selected && enabled && croSegToned(controlView, seg))
         s = CromaticaPressed;
+      /* INA-01: every coloured region mutes in an inactive window, not
+         only the selected one, so a toned (action-bar) command's plane
+         matches the inactive ink label -drawSegment:... gives it (Mail,
+         2026-12-28: ink labels on dark planes behind another window). */
+      if (![family isEqualToString: @"ivory"])
+        s = croColouredState(controlView, s);
       if (!croRectIsDrawn(NSInsetRect(cellFrame, -a - 2, -6)))
         return;
       painted.size.height -= 2.0;
@@ -2774,18 +2792,146 @@ croSegFocusRing(NSSegmentedControl *sc, NSInteger f, NSRect frame, BOOL fl)
   }
 }
 
-/* MOT-05b: context menus fade in, 100 ms ease-out. Same steps as
- * GSTheme's own, with the fade started before the tracking loop. */
+/* A mouse event moved into window w's coordinates (the same press,
+ * addressed to w). */
+static NSEvent *
+croCtxRetarget(NSEvent *e, NSWindow *w)
+{
+  NSPoint p = [e locationInWindow];
+
+  if ([e window] != nil && [e window] != w)
+    p = [w convertScreenToBase: [[e window] convertBaseToScreen: p]];
+  return [NSEvent mouseEventWithType: [e type] location: p
+                       modifierFlags: [e modifierFlags] timestamp: [e timestamp]
+                        windowNumber: [w windowNumber] context: [e context]
+                         eventNumber: [e eventNumber] clickCount: [e clickCount]
+                            pressure: [e pressure]];
+}
+
+static NSPoint
+croCtxScreenPoint(NSEvent *e)
+{
+  return [e window] ? [[e window] convertBaseToScreen: [e locationInWindow]]
+                    : [e locationInWindow];
+}
+
+/* MOT-05b: context menus fade in, 100 ms ease-out, started before any
+ * tracking.
+ *
+ * MNU-04 context menus stay open after a click (mail-client, 2026-12-28).
+ * GSTheme's own steps go straight into -[NSMenuView mouseDown:], whose
+ * loop in the gnustep-cli libs-gui ends on any mouse-up, so the opening
+ * click's release closed the menu at once (only the first menu after a
+ * launch survived, when the release came before tracking started). Here
+ * the opening press is followed first:
+ *   - a drag of 4 pt or more hands over to the stock tracking: press,
+ *     drag to an item, release chooses it, as before;
+ *   - a release without a drag leaves the menu open; the next press
+ *     inside it is tracked by the stock loop (its release chooses the
+ *     item under it), a press outside closes the menu and is used up;
+ *   - keys while open: Escape closes, Up and Down move the highlight,
+ *     Return, Enter or Space chooses the highlighted item. */
 - (void) rightMouseDisplay: (NSMenu *)menu forEvent: (NSEvent *)theEvent
 {
   NSMenuView *mv = [menu menuRepresentation];
+  NSWindow *mw;
+  NSPoint start = croCtxScreenPoint(theEvent);
+  NSUInteger openMask = NSRightMouseUpMask | NSLeftMouseUpMask
+    | NSRightMouseDraggedMask | NSLeftMouseDraggedMask
+    | NSLeftMouseDownMask | NSRightMouseDownMask | NSKeyDownMask | NSAppKitDefinedMask;
+  NSEvent *e;
+  NSInteger chosen = -1;
 
   if ([mv isHorizontal])
     return;
   [menu displayTransient];
-  [CromaticaMotion fadeInWindow: [[menu menuRepresentation] window] duration: 100];
-  [mv mouseDown: theEvent];
-  [menu closeTransient];
+  mw = [mv window];
+  [CromaticaMotion fadeInWindow: mw duration: 100];
+
+  /* the opening press: a drag hands over, a release leaves it open */
+  while (YES)
+    {
+      e = [NSApp nextEventMatchingMask: openMask untilDate: [NSDate distantFuture]
+                                inMode: NSEventTrackingRunLoopMode dequeue: YES];
+      if ([e type] == NSAppKitDefined)
+        {
+          [[e window] sendEvent: e];
+          continue;
+        }
+      if ([e type] == NSRightMouseUp || [e type] == NSLeftMouseUp)
+        break;
+      if ([e type] == NSRightMouseDragged || [e type] == NSLeftMouseDragged)
+        {
+          NSPoint p = croCtxScreenPoint(e);
+
+          if (fabs(p.x - start.x) + fabs(p.y - start.y) < 4)
+            continue;
+          [NSApp postEvent: e atStart: YES];
+          [mv mouseDown: theEvent];
+          if ([menu isTransient])
+            [menu closeTransient];
+          return;
+        }
+      /* a press or a key with no release first: the release went
+         missing, so the menu is open and this is the next action */
+      [NSApp postEvent: e atStart: YES];
+      break;
+    }
+
+  /* open: wait for the next press or key */
+  while ([menu isTransient] && [mw isVisible])
+    {
+      e = [NSApp nextEventMatchingMask: NSLeftMouseDownMask | NSRightMouseDownMask
+                                        | NSKeyDownMask | NSAppKitDefinedMask
+                             untilDate: [NSDate distantFuture]
+                                inMode: NSEventTrackingRunLoopMode dequeue: YES];
+      if ([e type] == NSAppKitDefined)
+        {
+          [[e window] sendEvent: e];
+          continue;
+        }
+      if ([e type] == NSKeyDown)
+        {
+          NSString *ch = [e charactersIgnoringModifiers];
+          unichar c = [ch length] ? [ch characterAtIndex: 0] : 0;
+          NSInteger n = [menu numberOfItems], i = [mv highlightedItemIndex], k;
+
+          if (c == 0x1b)
+            break;
+          if (c == NSUpArrowFunctionKey || c == NSDownArrowFunctionKey)
+            {
+              NSInteger step = (c == NSUpArrowFunctionKey) ? -1 : 1;
+              for (k = 0; k < n; k++)
+                {
+                  i = (i < 0) ? (step > 0 ? 0 : n - 1) : (i + step + n) % n;
+                  if (![[menu itemAtIndex: i] isSeparatorItem]
+                      && [[menu itemAtIndex: i] isEnabled])
+                    break;
+                }
+              [mv setHighlightedItemIndex: i];
+              continue;
+            }
+          if ((c == '\r' || c == 3 || c == ' ') && i >= 0
+              && [[menu itemAtIndex: i] isEnabled])
+            {
+              chosen = i;
+              break;
+            }
+          continue;
+        }
+      if (NSPointInRect([mw convertScreenToBase: croCtxScreenPoint(e)],
+                        [[mw contentView] frame]))
+        {
+          [mv mouseDown: croCtxRetarget(e, mw)];
+          break;
+        }
+      break;   /* a press outside closes the menu, and is used up */
+    }
+  [mv setHighlightedItemIndex: -1];
+  if ([menu isTransient])
+    [menu closeTransient];
+  if (chosen >= 0)
+    [menu performActionForItemAtIndex: chosen];
 }
 
 
@@ -3119,7 +3265,9 @@ static BOOL croTableSelectionInactive = NO;
 {
   static NSString *const prefix = @"CromaticaPlane-";
   static NSString *const shapedPrefix = @"CromaticaPlaneShaped-";
+  static NSString *const pressedSuffix = @"-pressed";
   BOOL shaped = [style hasPrefix: shapedPrefix];
+  BOOL recessed = NO;
   NSString *family;
 
   if (shaped)
@@ -3128,12 +3276,26 @@ static BOOL croTableSelectionInactive = NO;
     family = [style substringFromIndex: [prefix length]];
   else
     return NO;
+  /* INT-03b: "...-<family>-pressed" is the same plane sunk in, for a
+     Trellis box in its pressed (:active) state, such as a list row
+     between press and release. */
+  if ([family hasSuffix: pressedSuffix])
+    {
+      family = [family substringToIndex: [family length] - [pressedSuffix length]];
+      recessed = YES;
+    }
   /* "content": the LAY-03 content family (card-heading title plane) */
   if ([family isEqualToString: @"content"])
     family = CromaticaContentFamily();
   if ([[self painter] rampForFamily: family state: CromaticaNormal] == nil)
     return NO;
-  if (shaped && path != nil)
+  if (recessed)
+    [[self painter] paintRecessedPlaneFamily: family
+                                      inPath: (shaped && path != nil) ? path
+                                        : [CromaticaPainter silhouetteInRect: frame flipped: [view isFlipped]]
+                                        rect: frame
+                                     flipped: [view isFlipped]];
+  else if (shaped && path != nil)
     [[self painter] paintPlaneFamily: family
                                state: CromaticaNormal
                               inPath: path
@@ -3172,6 +3334,23 @@ croFieldHasFocus(NSView *view)
  * and font panels are) sit on TOK-02.inspector, a step quieter than the
  * window surface. Alerts and file panels keep their own surfaces, and a
  * background colour the app set itself is kept. */
+/* OPEN-06 / DLG-03: the Cromatica Open and Save panels (concept A,
+ * CromaticaFilePanel.m). -CromaticaStockFilePanels YES keeps the stock
+ * panels (with the v1.0 styling of CromaticaAlert.m). */
+- (Class) openPanelClass
+{
+  if ([[NSUserDefaults standardUserDefaults] boolForKey: @"CromaticaStockFilePanels"])
+    return [super openPanelClass];
+  return CromaticaOpenPanelClass();
+}
+
+- (Class) savePanelClass
+{
+  if ([[NSUserDefaults standardUserDefaults] boolForKey: @"CromaticaStockFilePanels"])
+    return [super savePanelClass];
+  return CromaticaSavePanelClass();
+}
+
 - (void) drawWindowBackground: (NSRect)frame view: (NSView *)view
 {
   NSWindow *w = [view window];

@@ -8,7 +8,7 @@ Cromatica is an original desktop design language for GNUstep. This kit holds eve
 
 1. **`01-START-HERE.md`.** The mission, the three rules, the owner's binding decisions, the exact values, every control in brief, and the mistakes to avoid. If you read one file, read this.
 2. **`reference/native-screenshots/`.** What the real theme looks like today, rendered natively by the GNUstep theme in light and dark: Observatory (a records app), Files, the app menu open, and the dropdown prototype. **These are the most trustworthy pictures in the kit.**
-3. **`starter/`.** `cromatica.css` and `example.html`: a working HTML starting point with the tokens, the silhouette, the identity plane, sidebar, title planes, tables, fields, pills and the window triad, in light and dark. Copy it and build your mockup on it.
+3. **`starter/`.** `cromatica.css` and `example.html`: a working HTML starting point with the tokens, the silhouette, the identity plane, sidebar, title planes, tables, fields, pills and the window triad, in light and dark, plus the accessible-labels setting (`data-labels="accessible"`) and the invalid field with its error text. Copy it and build your mockup on it.
 4. **`spec/SPEC.md`.** The normative specification, v1.1. Every rule has an ID (INT, TOK, GEO, CMP, WIN, MNU, LAY…). Look up exact numbers here; the component records are in §10.
 5. **`spec/cromatica-tokens.json`.** Machine-readable values. Where it and SPEC.md disagree, the JSON wins.
 6. **`02-DECISIONS-SINCE-V1.1.md`.** What the owner has decided since the spec was written.

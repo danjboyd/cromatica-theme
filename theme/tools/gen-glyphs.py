@@ -46,8 +46,8 @@ def ramp(fam, state="normal"):
     return hex6(s["top"]), hex6(s["mid"]), hex6(s["bottom"])
 
 
-def grad(gid, fam):
-    top, mid, bot = ramp(fam)
+def grad(gid, fam, state="normal"):
+    top, mid, bot = ramp(fam, state)
     return ('<linearGradient id="%s" x1="0" y1="0" x2="0" y2="1">'
             '<stop offset="0" stop-color="%s"/><stop offset=".55" stop-color="%s"/>'
             '<stop offset="1" stop-color="%s"/></linearGradient>' % (gid, top, mid, bot))
@@ -76,6 +76,18 @@ def surface(shape, fam, rim):
          (shape % ('fill="none" stroke="%s" stroke-opacity=".22" stroke-width=".8"' % rim_colour)) if rim else "")
 
 
+def surface_inactive(shape, fam):
+    """INA-01: the family's muted inactive ramp (TOK-06f), flat: no top
+    light or bottom shade band. The drop shadow stays, so the control
+    keeps its place and size."""
+    return ('<defs>%s%s</defs><g filter="url(#sh)">%s</g>'
+            % (grad("g", fam, "inactive"), SHADOW, shape % 'fill="url(#g)"'))
+
+
+def inactive_label(fam):
+    return hex6((DARK_STATES if DARK else T["familyStates"])[fam]["inactive"]["label"])
+
+
 # CMP-18: 16 x 16 compact silhouette (GEO-02: equal corners, 2.6).
 BOX = '<rect x="0.9" y="0.6" width="14.2" height="14.2" rx="2.6" ry="2.6" %s/>'
 CHECK = ('<polyline points="3.8,8.8 6.8,11.8 12.2,5.4" fill="none" stroke="%s" '
@@ -90,6 +102,12 @@ def glyphs():
     "common_SwitchOn": surface(BOX, "petrol", False) + CHECK,
     "common_RadioOff": surface(DISC, "ivory", True),
     "common_RadioOn": surface(DISC, "petrol", False) + DOT,
+    # INA-01: checked controls in an inactive window, swapped in at draw
+    # time by the theme (croButtonImage): muted, flat, ink mark.
+    "common_SwitchOn-inactive": surface_inactive(BOX, "petrol")
+        + CHECK.replace(ON_COLOUR, inactive_label("petrol")),
+    "common_RadioOn-inactive": surface_inactive(DISC, "petrol")
+        + DOT.replace(ON_COLOUR, inactive_label("petrol")),
     # CMP-10: the opener chevron is drawn by the theme on the petrol region;
     # the stock popup nibble becomes transparent, NIBBLE_W wide, so the cell
     # reserves the opener's width and a title never runs under it.

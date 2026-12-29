@@ -32,3 +32,5 @@ These aren't separate owner decisions, but the shipped theme does them, and a mo
 - **Menu shortcuts** name the real keys ("Alt+Q", "Ctrl+Shift+N"), never GNUstep's "#q".
 - **No GNUstep app tile:** the desktop's dock is the app's icon.
 - **Symbolic icons:** 16 × 16 strokes at 1.5 with round caps and no fill (ART-02), tinted to the label colour: on-colour on coloured buttons, light on graphite.
+- **Status text follows the appearance:** error #A42314 in light and #FF9479 in dark, with the invalid-field border #E1482D in dark; success #3E6528 and #8DBA6E; warning #8A5200 and #DA9121. In the starter they are `--error`, `--error-border`, `--success-text` and `--warning-text`.
+- **Accessible labels (TOK-11)** is a setting, off by default. When on in light, saffron takes its brighter faces with an ink label, and the petrol and cinnabar hovers darken. In the starter: `<body class="cro" data-labels="accessible">` (`starter/example-accessible-labels.png`).

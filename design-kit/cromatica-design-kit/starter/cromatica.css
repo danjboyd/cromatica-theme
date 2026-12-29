@@ -1,13 +1,16 @@
 /* cromatica.css: an HTML starting point for Cromatica mockups.
  *
  * Values come from spec/cromatica-tokens.json and SPEC.md v1.1, plus the
- * theme's dark colour lists (theme commit 6b1118c). It is a mockup aid,
+ * theme's colour lists (theme commit 5de0dfb: dark and high contrast
+ * status text, TOK-11 accessible labels). It is a mockup aid,
  * not the theme: when this file and SPEC.md disagree, SPEC.md wins.
  *
  * Use:
  *   <link rel="stylesheet" href="cromatica.css">
  *   <body class="cro">                         light
  *   <body class="cro" data-appearance="dark">  dark
+ *   <body class="cro" data-labels="accessible">  TOK-11 accessible labels
+ *     (light; dark already uses these faces and labels)
  *   On .cro-window: data-family="petrol|olive|aubergine|saffron" for the
  *   identity, and class "inactive" for an inactive window (INA-01).
  * See example.html for every part in use.
@@ -53,7 +56,11 @@
   --ink-disabled: rgba(23,44,48,.40);
   --on: #FFFDF6; --link: #195D6C;
   --sel: #C9E3DF; --sel-inactive: #E1E3DD; --hot: #D3E7E3; --hover-fill: rgba(25,93,108,.10);
-  --focus: #163E45; --error: #A42314;
+  --focus: #163E45;
+  /* status text and the invalid-field border (CMP-13; the pack's
+     --tr-danger and --tr-error are the error text) */
+  --error: #A42314; --error-border: #A42314;
+  --success-text: #3E6528; --warning-text: #8A5200;
 
   /* effects (TOK-07) */
   --drop: 0 1.7px 2.8px rgba(59,48,36,.32);
@@ -100,10 +107,22 @@
   --link: #7FC3CD;
   --sel: #2D5257; --sel-inactive: #30373A; --hot: #33585D; --hover-fill: rgba(120,190,200,.35);
   --focus: #9ED3DA;
+  --error: #FF9479; --error-border: #E1482D;
+  --success-text: #8DBA6E; --warning-text: #DA9121;
 
   --drop: 0 1.7px 2.8px rgba(0,0,0,.45);
   --inset-neutral: inset 0 1px 0 rgba(255,255,255,.10), inset 0 -1px 0 rgba(0,0,0,.25);
   --window-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 26px 60px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.4);
+}
+
+/* ---- TOK-11 accessible labels (light; off by default) ----------------
+ * As the theme ships it (CromaticaStates-a11y): saffron takes its
+ * brighter dark-appearance faces with an ink label, and the petrol and
+ * cinnabar hovers darken so their white label reads at 4.5:1 or more. */
+.cro[data-labels="accessible"]:not([data-appearance="dark"]) {
+  --saffron-t: #F1AC2F; --saffron-m: #E1982B; --saffron-b: #C98527; --saffron-label: #172C30;
+  --petrol-ht: #0C7182; --petrol-hm: #247E8C; --petrol-hb: #16606B;
+  --cinnabar-ht: #CB2F0C; --cinnabar-hm: #D43607; --cinnabar-hb: #AF2804;
 }
 
 /* family selector: sets --f-* from a family name */
@@ -196,7 +215,10 @@
   box-shadow: inset 0 1px 2px rgba(23,44,48,.10); }
 .cro-field:focus { outline: none; border-color: var(--focus); box-shadow: 0 0 0 1px var(--focus); }
 .cro-field[readonly] { background: var(--canvas); border-color: rgba(23,44,48,.12); box-shadow: none; }
-.cro-field.invalid { border: 1.5px solid var(--error); }
+.cro-field.invalid { border: 1.5px solid var(--error-border); }
+.cro-error-text { color: var(--error); }
+.cro-success-text { color: var(--success-text); }
+.cro-warning-text { color: var(--warning-text); }
 .cro-search { position: relative; }
 .cro-search .cro-field { height: 34px; padding-left: 34px; width: 100%; box-sizing: border-box; }
 .cro-search svg { position: absolute; left: 10px; top: 9px; width: 16px; height: 16px; fill: none;

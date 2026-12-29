@@ -29,6 +29,18 @@ void CromaticaWindowDeactivate(void);
 void CromaticaPathActivate(void);
 void CromaticaPathDeactivate(void);
 BOOL CromaticaPathHitsSegment(NSPathControl *pcv, NSPoint p);
+/* An ART-02 glyph (16 x 16 viewBox) centred at c; a folder for unknown
+ * names. The place family of a folder (PLC: Home petrol, Documents olive,
+ * Downloads aubergine, Pictures saffron, Trash cinnabar), or nil. */
+void CromaticaDrawGlyph(NSString *name, NSPoint c, BOOL flipped, NSColor *colour);
+NSString *CromaticaPlaceFamily(NSString *path, NSString **label, NSString **glyph);
+/* CMP-31: the family of a file kind by extension, or nil. */
+NSString *CromaticaKindFamily(NSString *ext);
+/* OPEN-06 / DLG-03: the Cromatica Open and Save panels. */
+Class CromaticaOpenPanelClass(void);
+Class CromaticaSavePanelClass(void);
+void CromaticaFilePanelActivate(void);
+void CromaticaFilePanelDeactivate(void);
 void CromaticaAlertActivate(void);
 void CromaticaAlertDeactivate(void);
 void CromaticaTokenActivate(void);

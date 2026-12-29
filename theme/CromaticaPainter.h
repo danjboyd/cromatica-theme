@@ -41,6 +41,15 @@ typedef enum {
                      rect: (NSRect)r
                   flipped: (BOOL)flipped;
 
+/* INT-03b pressed row: the plane in the caller's shape, sunk into its
+ * surface: the pressed ramp (TOK-06h) with the pressed occlusion
+ * (TOK-07d) and no top light, but no drop shadow (a plane, not a
+ * control). Trellis "CromaticaPlaneShaped-<family>-pressed". */
+- (void) paintRecessedPlaneFamily: (NSString *)family
+                           inPath: (NSBezierPath *)path
+                             rect: (NSRect)r
+                          flipped: (BOOL)flipped;
+
 /* paintFamily:... seen only through a curved clip (a junction region,
  * GEO-03). GNUstep's cairo backend widens a non-rectangular clip to its
  * bounding box whenever the graphics state is saved, and the surface

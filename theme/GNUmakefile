@@ -3,9 +3,15 @@ include $(GNUSTEP_MAKEFILES)/common.make
 BUNDLE_NAME = Cromatica
 BUNDLE_EXTENSION = .theme
 Cromatica_PRINCIPAL_CLASS = CromaticaTheme
-Cromatica_OBJC_FILES = CromaticaTheme.m CromaticaPainter.m CromaticaMotion.m CromaticaWindow.m CromaticaPath.m CromaticaAlert.m CromaticaToken.m CromaticaKinds.m CromaticaIdentity.m
+Cromatica_OBJC_FILES = CromaticaTheme.m CromaticaPainter.m CromaticaMotion.m CromaticaWindow.m CromaticaPath.m CromaticaAlert.m CromaticaToken.m CromaticaKinds.m CromaticaIdentity.m CromaticaFilePanel.m CromaticaPlaces.m
+Cromatica_C_FILES = CromaticaPlacesWin.c
 Cromatica_OBJCFLAGS += -Wall $(shell pkg-config --cflags fontconfig)
 Cromatica_BUNDLE_LIBS += $(shell pkg-config --libs fontconfig x11)
+# CromaticaPlacesWin.c: the sidebar's places on Windows
+ifeq ($(findstring mingw,$(GNUSTEP_TARGET_OS))$(findstring windows,$(GNUSTEP_TARGET_OS)),)
+else
+Cromatica_BUNDLE_LIBS += -lshell32 -lole32 -luuid -lmpr
+endif
 Cromatica_RESOURCE_FILES = \
 	Resources/CromaticaColors.plist \
 	Resources/CromaticaColors-dark.plist \

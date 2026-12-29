@@ -300,7 +300,7 @@ fillEdgeBand(NSBezierPath *shape, NSRect r, BOOL flipped, BOOL top, NSColor *c)
 {
   CRO_PERF_BEGIN("PaintSurface", "%s/%d %.0fx%.0f", [family UTF8String], (int)state,
                  (double)r.size.width, (double)r.size.height);
-  [self _paintFamily: family state: state inRect: r flipped: flipped pressable: pressable shape: nil];
+  [self _paintFamily: family state: state inRect: r flipped: flipped pressable: pressable recessed: NO shape: nil];
   CRO_PERF_END("PaintSurface");
 }
 
@@ -314,7 +314,7 @@ fillEdgeBand(NSBezierPath *shape, NSRect r, BOOL flipped, BOOL top, NSColor *c)
   CRO_PERF_BEGIN("PaintSurface", "region %s/%d %.0fx%.0f", [family UTF8String], (int)state,
                  (double)r.size.width, (double)r.size.height);
   croRegionClip = clip;
-  [self _paintFamily: family state: state inRect: r flipped: flipped pressable: pressable shape: nil];
+  [self _paintFamily: family state: state inRect: r flipped: flipped pressable: pressable recessed: NO shape: nil];
   croRegionClip = nil;
   CRO_PERF_END("PaintSurface");
 }
@@ -327,7 +327,19 @@ fillEdgeBand(NSBezierPath *shape, NSRect r, BOOL flipped, BOOL top, NSColor *c)
 {
   CRO_PERF_BEGIN("PaintSurface", "plane %s/%d %.0fx%.0f", [family UTF8String], (int)state,
                  (double)r.size.width, (double)r.size.height);
-  [self _paintFamily: family state: state inRect: r flipped: flipped pressable: NO shape: path];
+  [self _paintFamily: family state: state inRect: r flipped: flipped pressable: NO recessed: NO shape: path];
+  CRO_PERF_END("PaintSurface");
+}
+
+- (void) paintRecessedPlaneFamily: (NSString *)family
+                           inPath: (NSBezierPath *)path
+                             rect: (NSRect)r
+                          flipped: (BOOL)flipped
+{
+  CRO_PERF_BEGIN("PaintSurface", "recessed %s %.0fx%.0f", [family UTF8String],
+                 (double)r.size.width, (double)r.size.height);
+  [self _paintFamily: family state: CromaticaPressed inRect: r flipped: flipped
+           pressable: NO recessed: YES shape: path];
   CRO_PERF_END("PaintSurface");
 }
 
@@ -336,6 +348,7 @@ fillEdgeBand(NSBezierPath *shape, NSRect r, BOOL flipped, BOOL top, NSColor *c)
                inRect: (NSRect)r
               flipped: (BOOL)flipped
             pressable: (BOOL)pressable
+             recessed: (BOOL)recessed
                 shape: (NSBezierPath *)given
 {
   BOOL ivory = [family isEqualToString: @"ivory"];
@@ -424,7 +437,7 @@ fillEdgeBand(NSBezierPath *shape, NSRect r, BOOL flipped, BOOL top, NSColor *c)
                                            alpha: ivory ? 0.70 : 0.26]);
 
   /* 4. Pressed occlusion, TOK-07d: an inner shadow from the top edge. */
-  if (pressed && pressable)
+  if (pressed && (pressable || recessed))
     {
       NSDictionary *nst = [self stopsForFamily: family state: CromaticaNormal];
       NSColor *face = CromaticaColorFromHex([nst objectForKey: @"mid"]);
