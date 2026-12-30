@@ -29,11 +29,14 @@
 #import <GNUstepBase/GNUstep.h>
 #import "CromaticaPainter.h"
 #import "CromaticaWindow.h"
+#import "CromaticaWindowSystem.h"
 #import "CromaticaMotion.h"
 #include <math.h>
 
+#ifndef _WIN32
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
+#endif
 #include <string.h>
 
 extern BOOL CromaticaIsDark(void);
@@ -88,11 +91,13 @@ extern BOOL CromaticaIsHighContrast(void);
 #define WDISABLED (CromaticaIsHighContrast() ? WINK(0.70) : WINK(0.36))
 
 /* ---- window manager (EWMH), X11 backend only ------------------------- */
+/* CromaticaWindowWin.m has the same functions for Windows. */
 
 enum { CroMoveResizeSizeTopLeft = 0, CroMoveResizeSizeTop, CroMoveResizeSizeTopRight,
        CroMoveResizeSizeRight, CroMoveResizeSizeBottomRight, CroMoveResizeSizeBottom,
        CroMoveResizeSizeBottomLeft, CroMoveResizeSizeLeft, CroMoveResizeMove };
 
+#ifndef _WIN32
 static Display *
 croDisplay(void)
 {
@@ -111,6 +116,7 @@ croXWindow(NSWindow *w)
     return None;
   return (Window)[GSCurrentServer() windowDevice: [w windowNumber]];
 }
+#endif
 
 /* The rounded menu body in r: radius rad, the top-left square when asked. */
 static NSBezierPath *
@@ -152,9 +158,10 @@ croMenuOutline(NSRect r, CGFloat rad, BOOL squareTopLeft, BOOL flipped)
  * _NET_WM_CM_Sn and the menu window has an alpha channel (depth 32);
  * otherwise a cleared corner would show black, and the menu stays
  * square with a square border (FB: as before). */
+#ifndef _WIN32
 static char croAlphaKey;
 
-static BOOL
+BOOL
 croMenuCanCutCorners(NSWindow *w)
 {
   Display *d = croDisplay();
@@ -179,6 +186,7 @@ croMenuCanCutCorners(NSWindow *w)
   snprintf(name, sizeof name, "_NET_WM_CM_S%d", DefaultScreen(d));
   return XGetSelectionOwner(d, XInternAtom(d, name, False)) != None;
 }
+#endif
 
 void
 CromaticaMenuShape(NSView *v, BOOL squareTopLeft, NSColor *border, BOOL openTop)
@@ -227,6 +235,7 @@ CromaticaMenuShape(NSView *v, BOOL squareTopLeft, NSColor *border, BOOL openTop)
     }
 }
 
+#ifndef _WIN32
 void
 CromaticaMarkMenuWindow(NSWindow *w, BOOL dropdown)
 {
@@ -313,7 +322,7 @@ croSendToRoot(Display *d, Window w, const char *type, long l0, long l1, long l2,
 /* Hand a move or resize to the window manager. It follows the pointer
  * only while the button it is told about is down, so ask the X server
  * which one that is. */
-static BOOL
+BOOL
 croWMMoveResize(NSWindow *w, int direction)
 {
   Display *d = croDisplay();
@@ -336,7 +345,7 @@ croWMMoveResize(NSWindow *w, int direction)
 }
 
 /* 1 if the left button is down, 0 if not, -1 if X can't say. */
-static int
+int
 croButtonDown(void)
 {
   Display *d = croDisplay();
@@ -351,7 +360,7 @@ croButtonDown(void)
 
 /* The menu loop blocks in -nextEventMatchingMask:; push our requests to
  * the X server first, or the panel shows late or stale. */
-static void
+void
 croXFlush(void)
 {
   Display *d = croDisplay();
@@ -359,7 +368,7 @@ croXFlush(void)
     XFlush(d);
 }
 
-static BOOL
+BOOL
 croWMIsMaximized(NSWindow *w)
 {
   Display *d = croDisplay();
@@ -387,7 +396,7 @@ croWMIsMaximized(NSWindow *w)
   return hv && hh;
 }
 
-static BOOL
+BOOL
 croWMToggleMaximized(NSWindow *w)
 {
   Display *d = croDisplay();
@@ -401,6 +410,34 @@ croWMToggleMaximized(NSWindow *w)
                 XInternAtom(d, "_NET_WM_STATE_MAXIMIZED_HORZ", False), 1, 0);
   return YES;
 }
+
+/* The backend's CSD margin (adwaita's series): _GTK_FRAME_EXTENTS on
+ * the X window, present (zero) while maximised or tiled. */
+BOOL
+croWMShadow(NSWindow *w, unsigned long extents[4])
+{
+  Display *d = croDisplay();
+  Window xw = (d != NULL && w != nil) ? croXWindow(w) : None;
+  Atom type;
+  int format;
+  unsigned long count = 0, remaining;
+  unsigned char *data = NULL;
+  BOOL there = NO;
+
+  if (xw == None)
+    return NO;
+  if (XGetWindowProperty(d, xw, XInternAtom(d, "_GTK_FRAME_EXTENTS", False), 0, 4, False,
+                         XA_CARDINAL, &type, &format, &count, &remaining, &data) == Success
+      && data != NULL)
+    {
+      there = (type == XA_CARDINAL);
+      for (int i = 0; there && i < 4 && (unsigned long)i < count; i++)
+        extents[i] = ((unsigned long *)data)[i];
+      XFree(data);
+    }
+  return there;
+}
+#endif /* not Windows */
 
 static BOOL
 croDebugMenu(void)
@@ -1079,34 +1116,18 @@ static const CGFloat CroHeaderBarGap = 30;       /* plane edge to a header bar *
   [super viewWillMoveToWindow: w];
 }
 
-/* The backend's CSD margin (adwaita's series): _GTK_FRAME_EXTENTS on
- * the X window, present (zero) while maximised or tiled. Its input shape
- * passes presses to the window only in the frame and a 12 pt band
- * outside it, which is where the edges resize from then. */
+/* The backend's shadow margin. Its input shape passes presses to the
+ * window only in the frame and a 12 pt band outside it, which is where
+ * the edges resize from then. */
 - (void) updateShadow
 {
-  Display *d = croDisplay();
-  Window xw = (d != NULL && window != nil) ? croXWindow(window) : None;
-  Atom type;
-  int format, i;
-  unsigned long count = 0, remaining;
-  unsigned char *data = NULL;
+  unsigned long extents[4] = { 0, 0, 0, 0 };
   CGFloat scale = [window userSpaceScaleFactor];
+  int i;
 
-  _csd = NO;
+  _csd = croWMShadow(window, extents);
   for (i = 0; i < 4; i++)
-    _band[i] = 0;
-  if (xw == None)
-    return;
-  if (XGetWindowProperty(d, xw, XInternAtom(d, "_GTK_FRAME_EXTENTS", False), 0, 4, False,
-                         XA_CARDINAL, &type, &format, &count, &remaining, &data) == Success
-      && data != NULL)
-    {
-      _csd = (type == XA_CARDINAL);
-      for (i = 0; _csd && i < 4 && (unsigned long)i < count; i++)
-        _band[i] = MIN(CroEdgeOutside, ((unsigned long *)data)[i] / (scale > 0 ? scale : 1.0));
-      XFree(data);
-    }
+    _band[i] = _csd ? MIN(CroEdgeOutside, extents[i] / (scale > 0 ? scale : 1.0)) : 0;
 }
 
 - (BOOL) resizesOutside
