@@ -2982,13 +2982,15 @@ CromaticaRunAppMenu(NSView *owner, NSPoint anchor, BOOL keyboard)
   if ([v->_menus count] == 0 && [v->_commands count] == 0)
     return;
   size = [v preferredSize];
-  /* top-left at the plane's bottom-left (window x 0, y 60) */
+  /* top-left at the plane's bottom-left (window x 0, y 60). The screen is
+     in pixels and the size in points: they differ when GSScaleFactor does. */
   top = [parent convertBaseToScreen: [owner convertPoint: anchor toView: nil]];
   /* an NSMenuPanel, so the backend types it _POPUP_MENU (GNOME grew
      the plain panel open from its centre, as a dialog) and, through
      croMenuPanelInit, makes it a rounded popover */
   panel = [[NSClassFromString(@"NSMenuPanel") ?: [NSPanel class] alloc]
-              initWithContentRect: NSMakeRect(top.x, top.y - size.height, size.width, size.height)
+              initWithContentRect: NSMakeRect(top.x, top.y - size.height * [parent userSpaceScaleFactor],
+                                              size.width, size.height)
                                      styleMask: NSBorderlessWindowMask
                                        backing: NSBackingStoreBuffered
                                          defer: NO];
@@ -3781,7 +3783,7 @@ CromaticaRunSleeve(NSPopUpButtonCell *cell, NSRect frame, NSView *view)
   CromaticaSleeveView *v;
   NSPanel *panel;
   NSRect band, screenBand, vis;
-  CGFloat listH, wl = 0, W;
+  CGFloat listH, wl = 0, W, k;
   BOOL done = NO, up;
   NSTimeInterval animStart = 0, animDur = 0;
   CGFloat animDrop = 0;
@@ -3794,17 +3796,21 @@ CromaticaRunSleeve(NSPopUpButtonCell *cell, NSRect frame, NSView *view)
   band = [view convertRect: band toView: nil];
   screenBand = band;
   screenBand.origin = [pw convertBaseToScreen: band.origin];
+  /* The window's base and the screen are in pixels, a view in points. */
+  k = [pw userSpaceScaleFactor];
+  band.size.width /= k;
+  band.size.height /= k;
 
   for (i = 0; i < n; i++)
     wl = MAX(wl, [[[m itemAtIndex: i] title] sizeWithAttributes: @{ NSFontAttributeName: font }].width);
   W = MAX(NSWidth(band), ceil(wl) + 30 + 14 + 26);
   listH = 6 * 2 + 30 * n;
   vis = [[pw screen] visibleFrame];
-  W = MIN(W, NSMaxX(vis) - NSMinX(screenBand));
+  W = MIN(W, (NSMaxX(vis) - NSMinX(screenBand)) / k);
   /* SLEEVE-SPEC: below if it fits, else above if that fits, else the
      roomier side, capped (prototype: no scrolling yet) */
   {
-    CGFloat below = NSMinY(screenBand) - NSMinY(vis), above = NSMaxY(vis) - NSMaxY(screenBand);
+    CGFloat below = (NSMinY(screenBand) - NSMinY(vis)) / k, above = (NSMaxY(vis) - NSMaxY(screenBand)) / k;
     up = !(listH <= below) && (listH <= above || above > below);
     listH = MIN(listH, up ? above : below);
   }
@@ -3822,7 +3828,7 @@ CromaticaRunSleeve(NSPopUpButtonCell *cell, NSRect frame, NSView *view)
 
   panel = [[NSClassFromString(@"NSMenuPanel") ?: [NSPanel class] alloc]
               initWithContentRect: NSMakeRect(NSMinX(screenBand),
-                                              up ? NSMinY(screenBand) : NSMinY(screenBand) - listH,
+                                              up ? NSMinY(screenBand) : NSMinY(screenBand) - listH * k,
                                               W, NSHeight(band) + listH)
                         styleMask: NSBorderlessWindowMask
                           backing: NSBackingStoreBuffered
