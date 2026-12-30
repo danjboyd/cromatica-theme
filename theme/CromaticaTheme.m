@@ -261,7 +261,13 @@ registerBundledFonts(NSBundle *bundle)
   if (fontsRegistered)
     return;
   dir = [[bundle resourcePath] stringByAppendingPathComponent: @"Fonts"];
+  /* Fontconfig takes UTF-8 on Windows, where -fileSystemRepresentation is
+   * made of wide characters. */
+#ifdef _WIN32
+  if (FcConfigAppFontAddDir(NULL, (const FcChar8 *)[dir UTF8String]))
+#else
   if (FcConfigAppFontAddDir(NULL, (const FcChar8 *)[dir fileSystemRepresentation]))
+#endif
     {
       fontsRegistered = YES;
     }

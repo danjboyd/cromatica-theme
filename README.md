@@ -34,9 +34,9 @@ If you edit `theme/Resources/Trellis/roles.trellis.in` or
 `theme/tools/cromatica-tokens.json`, run `python3 tools/gen-tokens.py`
 in `theme/` before `make`.
 
-Cromatica runs on Linux/X11 only. It uses Xlib for the window
-decorations and fontconfig to register its font, so it does not build
-for the Windows backend.
+On Windows it builds with clang from MSYS2 (CLANG64) and GNUstep's Windows
+backend. Two things are missing there: menus have square corners, and
+windows have no shadow margin to resize from.
 
 ## Licence
 
