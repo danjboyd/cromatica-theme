@@ -76,6 +76,9 @@ TEXT_PAIRS = [  # (label, foreground key, background key, minimum)
     ("menu item text", "croInk", "croMenu", 4.5),
     ("menu item text, hot row", "selectedMenuItemTextColor", "croMenuHot", 4.5),
     ("selected row text", "croHighlightText", "croHighlight", 4.5),
+    # a selected list row's subtitle and meta (the pack's
+    # --tr-cro-highlight-secondary): 4.47 light, 4.19 dark before 2026-12-30
+    ("secondary text on the selection", "croHighlightSecondary", "croHighlight", 4.5),
     ("secondary text on content", "secondaryLabelColor", "croContent", 4.5),
     ("secondary text on window chrome", "secondaryLabelColor", "croWindow", 4.5),
     ("muted text on content", "croMuted", "croContent", 4.5),

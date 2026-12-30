@@ -274,6 +274,14 @@ for _cols in (COLORS, COLORS_DARK):
         if fam != "ivory":
             _cols["croOn%s" % fam.capitalize()] = _cols["croOnColour"]
     _cols["croHighlightSecondary"] = _cols["secondaryLabelColor"]
+    # ...but on the selection, not the chrome it was tuned on (VER-30): the
+    # same ink, its alpha raised until it reads 4.6:1 on croHighlight (a
+    # selected list row's subtitle and meta were 4.47 light, 4.19 dark)
+    _hs = rgba(_cols["croHighlightSecondary"])
+    _ha = int(_hs[7:9], 16)
+    while _ha < 255 and _contrast_over(_hs[:7], _ha / 255, rgba(_cols["croHighlight"])[:7]) < 4.6:
+        _ha += 1
+    _cols["croHighlightSecondary"] = _hs[:7] + "%02X" % _ha
     _cols["croMessage"] = rgba(_cols["croInk"])[:7] + "D1"   # DLG-01 message, ink 82%
 
 # Pack tokens that change with the appearance read the theme's colour list;
@@ -319,6 +327,14 @@ for tok, key in SYS.items():
 # CMP-31 tile corner for apps that draw their own initials tile and read
 # it (AIManager: border-radius: var(--tr-avatar-radius, 16px))
 TR["--tr-avatar-radius"] = "2px 2px 9px 2px"
+# VER-94: text follows the user's text size. Trellis derives the small and
+# title sizes from the running theme's NSSmallFontSize / NSFontSize; a px
+# pin here overrode that, so small text (list-row subtitle and meta,
+# captions) never grew. Small: Trellis's own value (CromaticaInfo sets
+# NSSmallFontSize 13, so 13 at 100%). Title: 22 at 100% (TOK-06), but
+# relative to the base size (Trellis's own is round(base x 1.3) = 21).
+TR.pop("--tr-small-font-size", None)
+TR["--tr-title-font-size"] = "calc(var(--tr-font-size) * 1.375)"
 
 def fmt(v):
     if isinstance(v, (int, float)):

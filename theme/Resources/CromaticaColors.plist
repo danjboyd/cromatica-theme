@@ -36,7 +36,7 @@
   croHeaderBottom = "#E6E0D2";
   croHeaderTop = "#EFEADF";
   croHighlight = "#C9E3DF";
-  croHighlightSecondary = "#172C30AD";
+  croHighlightSecondary = "#172C30B0";
   croHighlightText = "#172C30";
   croHoverFill = "#195D6C2B";
   croInk = "#172C30";

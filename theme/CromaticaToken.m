@@ -186,7 +186,12 @@ croSearchTextRect(id self, SEL _cmd, NSRect r)
   CGFloat x = NSMinX(r) + CroSearchText;
   CGFloat end = NSMaxX(r) - CroSearchLead - CroSearchIcon - 4;
   NSFont *f = [self font];
-  CGFloat h = MIN(NSHeight(r), ceil([f ascender] - [f descender]) + 6);
+  /* a typed line is the font's line height, which can be taller than
+     ascender - descender (Cromatica Sans 16: 19.2 against 16 at 1.25x);
+     a shorter strip clips the field editor and cuts p and g at the foot
+     (password-manager, Vault, every scale) */
+  CGFloat line = MAX([f defaultLineHeightForFont], [f ascender] - [f descender]);
+  CGFloat h = MIN(NSHeight(r), ceil(line) + 6);
   return NSMakeRect(x, floor(NSMidY(r) - h / 2), MAX(0, end - x), h);
 }
 

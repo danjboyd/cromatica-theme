@@ -55,10 +55,57 @@ extern BOOL CromaticaIsHighContrast(void);
 - (void) _selectTextInColumn: (int)column;
 - (void) _setupForDirectory: (NSString *)path file: (NSString *)filename;
 - (void) browserDidScroll: (NSBrowser *)sender;
+- (void) browser: (NSBrowser *)b createRowsForColumn: (NSInteger)column inMatrix: (NSMatrix *)m;
+- (NSComparisonResult) _compareFilename: (NSString *)n1 with: (NSString *)n2;
+- (void) _selectCellName: (NSString *)title;
+- (void) controlTextDidChange: (NSNotification *)n;
 @end
 
 static const CGFloat CroWideMin = 836, CroMediumMin = 584;
 static const CGFloat CroNameBarH = 56, CroListHeadH = 34;
+
+/* Sortable columns (Daniel #14458). The list stays the stock browser, so
+ * the panel keeps its selection, filters, return values and keys; after
+ * the stock code makes a folder's rows, the theme reorders the cells (by
+ * identity, never by index) and each row draws Size, Modified and Kind.
+ * Folders stay first in both directions; ties fall back to the stock name
+ * order, and descending is the exact reverse of ascending. One sort for
+ * every panel in the process; nothing is written to the defaults. */
+typedef enum { CroSortName = 0, CroSortSize, CroSortModified, CroSortKind } CroSortKey;
+static CroSortKey croSortKey = CroSortName;
+static BOOL croSortAscending = YES;
+static const CGFloat CroSortBarH = 26;
+static const CGFloat CroColGap = 12, CroColChevron = 20, CroColNameMin = 140;
+static const CGFloat CroColSizeW = 64, CroColModW = 100, CroColKindW = 84;
+
+/* The row's columns for a row width: Name takes the rest; Kind, then
+   Modified, then Size give way as the list narrows. 0 = not shown. */
+typedef struct { CGFloat name, size, mod, kind; } CroCols;
+
+static CroCols
+croColumns(CGFloat w)
+{
+  CroCols c = { 0, 0, 0, 0 };
+  CGFloat rest = w - CroColChevron;
+
+  if (rest - (CroColSizeW + CroColGap) >= CroColNameMin)
+    {
+      c.size = CroColSizeW;
+      rest -= CroColSizeW + CroColGap;
+      if (rest - (CroColModW + CroColGap) >= CroColNameMin)
+        {
+          c.mod = CroColModW;
+          rest -= CroColModW + CroColGap;
+          if (rest - (CroColKindW + CroColGap) >= CroColNameMin)
+            {
+              c.kind = CroColKindW;
+              rest -= CroColKindW + CroColGap;
+            }
+        }
+    }
+  c.name = rest;
+  return c;
+}
 
 static id
 croIv(id obj, const char *name)
@@ -228,6 +275,18 @@ croIsHiddenFormFocus(NSWindow *w, NSResponder *r)
 }
 @end
 
+/* The list's column headers (sortable columns, #14458): Name, Size,
+ * Modified and Kind, over the row's own columns; a click sorts by a
+ * column, again reverses; the context menu has every key (the narrow
+ * panel shows fewer columns). */
+@class CroPanelUI;
+@interface CroSortBar : NSView
+{
+@public
+  CroPanelUI *ui;            /* not retained */
+}
+@end
+
 /* The wide panel's preview card. */
 @interface CroPreview : CroFlipped
 {
@@ -245,6 +304,7 @@ croIsHiddenFormFocus(NSWindow *w, NSResponder *r)
   NSScrollView *placesScroll;
   NSTextField *locField;     /* the location field, while it is open */
   CroListHead *head;
+  CroSortBar *sortBar;
   CroPreview *preview;
   CroBand *footer, *nameBar;
   NSView *scrim;
@@ -277,6 +337,9 @@ croIsHiddenFormFocus(NSWindow *w, NSResponder *r)
 - (void) ejectPath: (NSString *)p;
 - (void) openRecent: (NSString *)file;
 - (void) layoutPlaces;
+- (NSBrowser *) browser;
+- (void) sortMatrix: (NSMatrix *)m column: (NSInteger)col;
+- (void) sortBy: (CroSortKey)key;
 @end
 
 @implementation CroPlacesView
@@ -674,7 +737,59 @@ croIsHiddenFormFocus(NSWindow *w, NSResponder *r)
 /* The list's rows: CMP-26 rows, 16 pt text on 32 pt rows (the stock
  * browser cell keeps its images, leaf state and editing). */
 @interface CroPanelBrowserCell : NSBrowserCell
+{
+@public
+  /* the sort keys and column text, read once per cell (croLoad:) */
+  NSString *croKind;
+  NSDate *croMod;
+  long long croSize;          /* -1: a folder, or unknown */
+  BOOL croLoaded;
+}
+- (void) croLoad: (NSString *)path;
 @end
+
+static NSString *
+croFit(NSString *s, NSDictionary *a, CGFloat maxW)
+{
+  NSString *t = s;
+
+  if ([s sizeWithAttributes: a].width <= maxW)
+    return s;
+  while ([t length] > 1 && [[t stringByAppendingString: @"\u2026"] sizeWithAttributes: a].width > maxW)
+    t = [t substringToIndex: [t length] - 1];
+  return [t stringByAppendingString: @"\u2026"];
+}
+
+static NSString *
+croSizeText(long long n)
+{
+  if (n < 0)
+    return @"\u2014";
+  if (n < 1000)
+    return [NSString stringWithFormat: @"%lld bytes", n];
+  if (n < 1000000)
+    return [NSString stringWithFormat: @"%.0f kB", n / 1000.0];
+  if (n < 1000000000)
+    return [NSString stringWithFormat: @"%.1f MB", n / 1000000.0];
+  return [NSString stringWithFormat: @"%.1f GB", n / 1000000000.0];
+}
+
+/* today: the time; this year: the day; before: the day and year */
+static NSString *
+croDateText(NSDate *d)
+{
+  NSCalendarDate *cd, *now = [NSCalendarDate calendarDate];
+
+  if (d == nil)
+    return @"\u2014";
+  cd = [d dateWithCalendarFormat: nil timeZone: nil];
+  if ([cd yearOfCommonEra] == [now yearOfCommonEra] && [cd dayOfYear] == [now dayOfYear])
+    return [cd descriptionWithCalendarFormat: @"%H:%M"];
+  if ([cd yearOfCommonEra] == [now yearOfCommonEra])
+    return [cd descriptionWithCalendarFormat: @"%b %e"];
+  return [cd descriptionWithCalendarFormat: @"%b %e, %Y"];
+}
+
 @implementation CroPanelBrowserCell
 - (id) initTextCell: (NSString *)s
 {
@@ -688,11 +803,96 @@ croIsHiddenFormFocus(NSWindow *w, NSResponder *r)
     [self setFont: croFont(NO, 16)];
   return self;
 }
+- (id) copyWithZone: (NSZone *)z
+{
+  CroPanelBrowserCell *c = [super copyWithZone: z];
+
+  RETAIN(c->croKind);
+  RETAIN(c->croMod);
+  return c;
+}
+- (void) dealloc
+{
+  RELEASE(croKind);
+  RELEASE(croMod);
+  [super dealloc];
+}
 - (NSSize) cellSize
 {
   NSSize s = [super cellSize];
   s.height = MAX(s.height, 32);
   return s;
+}
+- (void) croLoad: (NSString *)path
+{
+  NSDictionary *at = [[NSFileManager defaultManager] fileAttributesAtPath: path traverseLink: YES];
+  BOOL dir = ![self isLeaf];
+  NSString *ext = [path pathExtension];
+
+  croSize = (dir || at == nil) ? -1 : (long long)[at fileSize];
+  ASSIGN(croMod, [at fileModificationDate]);
+  ASSIGN(croKind, dir ? @"Folder"
+         : ([ext length] ? [NSString stringWithFormat: @"%@ file", [ext uppercaseString]] : @"Document"));
+  croLoaded = YES;
+}
+/* Name through the theme's browser drawing (CMP-28), on the name column
+   only; the other columns, and the folder chevron at the row's end. */
+- (void) drawInteriorWithFrame: (NSRect)f inView: (NSView *)v
+{
+  CroCols c = croColumns(NSWidth(f));
+  BOOL leaf = [self isLeaf], sel = [self isHighlighted] || [self state];
+  BOOL focused = [[v window] firstResponder] == v;
+  NSRect nr = f;
+  NSDictionary *a;
+  NSFont *font;
+  CGFloat x, h;
+
+  if (!croLoaded || c.size == 0)
+    {
+      [super drawInteriorWithFrame: f inView: v];
+      return;
+    }
+  if (sel)
+    [(focused ? [NSColor selectedControlColor] : [NSColor secondarySelectedControlColor]) setFill];
+  else
+    [croCol(@"croContent", [NSColor controlBackgroundColor]) setFill];
+  NSRectFill(f);
+  nr.size.width = c.name;
+  [self setLeaf: YES];          /* no chevron at the name column's end */
+  [super drawInteriorWithFrame: nr inView: v];
+  [self setLeaf: leaf];
+  if (!leaf)
+    {
+      CGFloat cx = NSMaxX(f) - 10, cy = NSMidY(f);
+      NSBezierPath *p = [NSBezierPath bezierPath];
+
+      [p moveToPoint: NSMakePoint(cx - 2.5, cy - 5)];
+      [p lineToPoint: NSMakePoint(cx + 2.5, cy)];
+      [p lineToPoint: NSMakePoint(cx - 2.5, cy + 5)];
+      [p setLineWidth: 1.6];
+      [p setLineCapStyle: NSRoundLineCapStyle];
+      [p setLineJoinStyle: NSRoundLineJoinStyle];
+      [croInk(sel ? 0.8 : 0.6) setStroke];
+      [p stroke];
+    }
+  font = croFont(NO, 13.5);
+  a = @{ NSFontAttributeName: font, NSForegroundColorAttributeName: croInk(sel ? 0.86 : 0.72) };
+  h = ceil([font ascender] - [font descender]) + 2;
+  x = NSMinX(f) + c.name + CroColGap;
+  {
+    NSString *s = croSizeText(croSize);
+    CGFloat w = [s sizeWithAttributes: a].width;
+    [croFit(s, a, c.size) drawInRect: NSMakeRect(x + MAX(0, c.size - w), NSMidY(f) - h / 2, MIN(w, c.size) + 1, h)
+                      withAttributes: a];
+    x += c.size + CroColGap;
+  }
+  if (c.mod > 0)
+    {
+      [croFit(croDateText(croMod), a, c.mod) drawInRect: NSMakeRect(x, NSMidY(f) - h / 2, c.mod, h) withAttributes: a];
+      x += c.mod + CroColGap;
+    }
+  if (c.kind > 0)
+    [croFit(croKind ?: @"", a, c.kind) drawInRect: NSMakeRect(x, NSMidY(f) - h / 2, c.kind, h) withAttributes: a];
 }
 @end
 
@@ -897,6 +1097,9 @@ croIsHiddenFormFocus(NSWindow *w, NSResponder *r)
   [top addSubview: placesScroll];
   head = AUTORELEASE([[CroListHead alloc] initWithFrame: NSMakeRect(0, 0, 100, CroListHeadH)]);
   [top addSubview: head];
+  sortBar = AUTORELEASE([[CroSortBar alloc] initWithFrame: NSMakeRect(0, 0, 100, CroSortBarH)]);
+  sortBar->ui = self;
+  [top addSubview: sortBar];
   preview = AUTORELEASE([[CroPreview alloc] initWithFrame: NSMakeRect(0, 0, 268, 100)]);
   [top addSubview: preview];
   footer = AUTORELEASE([[CroBand alloc] initWithFrame: [bottom bounds]]);
@@ -1031,7 +1234,9 @@ croIsHiddenFormFocus(NSWindow *w, NSResponder *r)
     [head setFrame: NSMakeRect(x, yTop - CroListHeadH, lw, CroListHeadH)];
     if (locField != nil)
       [locField setFrame: NSInsetRect([head frame], 8, 3)];
-    [browser setFrame: NSMakeRect(x, y0, lw, yTop - y0 - CroListHeadH)];
+    [sortBar setFrame: NSMakeRect(x, yTop - CroListHeadH - CroSortBarH, lw, CroSortBarH)];
+    [sortBar setNeedsDisplay: YES];
+    [browser setFrame: NSMakeRect(x, y0, lw, yTop - y0 - CroListHeadH - CroSortBarH)];
   }
   [browser setMaxVisibleColumns: 1];
   /* the drawer sits over the list, with a shadow on its edge */
@@ -1589,7 +1794,260 @@ croRun(NSString *tool, NSArray *args, NSString **out)
   [self layout];
 }
 
+- (NSBrowser *) browser
+{
+  return croIv(panel, "_browser");
+}
+
+/* Reorder a folder's cells by the sort (identity, not index: the
+   selected cells stay selected, the key one last so it stays the
+   matrix's selected cell, and scrolled to). */
+- (void) sortMatrix: (NSMatrix *)m column: (NSInteger)col
+{
+  NSBrowser *b = [self browser];
+  NSString *dir = [b pathToColumn: col];
+  NSArray *cells = [m cells], *sorted, *sel;
+  NSCell *key;
+  NSUInteger i, n = [cells count];
+  BOOL same = YES;
+  NSSavePanel *p = panel;
+  CroSortKey k = croSortKey;
+  BOOL asc = croSortAscending;
+
+  if (n < 2 || [m numberOfColumns] != 1)
+    return;
+  if ([dir length] == 0)
+    dir = @"/";
+  for (id c in cells)
+    if ([c isKindOfClass: [CroPanelBrowserCell class]] && !((CroPanelBrowserCell *)c)->croLoaded)
+      [(CroPanelBrowserCell *)c croLoad: [dir stringByAppendingPathComponent: [c stringValue]]];
+  sorted = [cells sortedArrayUsingComparator: ^NSComparisonResult (id a, id z) {
+      BOOL da = ![a isLeaf], dz = ![z isLeaf];
+      NSComparisonResult r = NSOrderedSame;
+      CroPanelBrowserCell *x = [a isKindOfClass: [CroPanelBrowserCell class]] ? a : nil;
+      CroPanelBrowserCell *y = [z isKindOfClass: [CroPanelBrowserCell class]] ? z : nil;
+
+      if (da != dz)
+        return da ? NSOrderedAscending : NSOrderedDescending;   /* folders first, both ways */
+      if (x != nil && y != nil)
+        switch (k)
+          {
+          case CroSortSize:
+            r = x->croSize < y->croSize ? NSOrderedAscending
+              : (x->croSize > y->croSize ? NSOrderedDescending : NSOrderedSame);
+            break;
+          case CroSortModified:
+            if (x->croMod != nil && y->croMod != nil)
+              r = [x->croMod compare: y->croMod];
+            else if (x->croMod != y->croMod)
+              r = x->croMod == nil ? NSOrderedAscending : NSOrderedDescending;
+            break;
+          case CroSortKind:
+            r = [x->croKind ?: @"" caseInsensitiveCompare: y->croKind ?: @""];
+            break;
+          default:
+            break;
+          }
+      if (r == NSOrderedSame)
+        r = [p _compareFilename: [a stringValue] with: [z stringValue]];
+      if (r == NSOrderedSame)
+        r = [[a stringValue] compare: [z stringValue]];
+      if (!asc)
+        r = (r == NSOrderedAscending) ? NSOrderedDescending
+          : (r == NSOrderedDescending ? NSOrderedAscending : r);
+      return r;
+    }];
+  for (i = 0; i < n && same; i++)
+    same = [sorted objectAtIndex: i] == [cells objectAtIndex: i];
+  if (same)
+    return;
+  key = [m selectedCell];
+  sel = [m selectedCells];
+  [m deselectAllCells];
+  for (i = 0; i < n; i++)
+    [m putCell: [sorted objectAtIndex: i] atRow: i column: 0];
+  for (NSCell *c in sel)
+    if (c != key)
+      [m selectCellAtRow: [sorted indexOfObjectIdenticalTo: c] column: 0];
+  if (key != nil)
+    {
+      NSUInteger r = [sorted indexOfObjectIdenticalTo: key];
+      [m selectCellAtRow: r column: 0];
+      [m scrollCellToVisibleAtRow: r column: 0];
+    }
+  [m setNeedsDisplay: YES];
+}
+
+- (void) sortBy: (CroSortKey)key
+{
+  NSBrowser *b = [self browser];
+  NSInteger col = [b lastColumn];
+
+  if (key == croSortKey)
+    croSortAscending = !croSortAscending;
+  else
+    {
+      croSortKey = key;
+      croSortAscending = YES;
+    }
+  if (col >= 0 && [b matrixInColumn: col] != nil)
+    [self sortMatrix: [b matrixInColumn: col] column: col];
+  [sortBar setNeedsDisplay: YES];
+}
+
+- (void) sortMenuPicked: (id)sender
+{
+  NSInteger t = [sender tag];
+
+  /* Reverse flips the direction; another key sorts by it, ascending */
+  if (t == 99)
+    [self sortBy: croSortKey];
+  else if ((CroSortKey)t != croSortKey)
+    [self sortBy: (CroSortKey)t];
+}
+
 @end
+
+@implementation CroSortBar
+- (BOOL) isAccessibilityElement { return YES; }
+- (NSString *) accessibilityRole { return NSAccessibilityGroupRole; }
+- (NSString *) accessibilityLabel { return @"Sort"; }
+
+/* The visible matrix's columns in this bar's coordinates. */
+- (CroCols) croCols: (CGFloat *)x0
+{
+  NSBrowser *b = [ui browser];
+  NSMatrix *m = [b matrixInColumn: [b lastColumn]];
+  CGFloat w;
+
+  if (m != nil && [m window] == [self window] && [m superview] != nil)
+    {
+      NSRect r = [self convertRect: [m bounds] fromView: m];
+      *x0 = NSMinX(r);
+      w = NSWidth(r);
+    }
+  else
+    {
+      *x0 = 0;
+      w = NSWidth([self bounds]) - [NSScroller scrollerWidth];
+    }
+  return croColumns(w);
+}
+
+- (void) drawRect: (NSRect)dirty
+{
+  NSRect bb = [self bounds];
+  CGFloat x0, x;
+  CroCols c = [self croCols: &x0];
+  NSString *titles[4] = { @"Name", @"Size", @"Modified", @"Kind" };
+  CGFloat widths[4] = { c.name, c.size, c.mod, c.kind };
+  NSFont *font = croFont(YES, 12.5);
+  CGFloat h = ceil([font ascender] - [font descender]) + 2;
+  int i;
+
+  [croCol(@"croContent", [NSColor controlBackgroundColor]) set];
+  NSRectFill(bb);
+  [croInk(CromaticaIsHighContrast() ? 1.0 : 0.12) set];
+  NSRectFill(NSMakeRect(0, 0, NSWidth(bb), 1));
+  x = x0;
+  for (i = 0; i < 4; i++)
+    {
+      BOOL on = (int)croSortKey == i;
+      NSDictionary *a = @{ NSFontAttributeName: font, NSForegroundColorAttributeName: croInk(on ? 1.0 : 0.72) };
+      NSString *t;
+      CGFloat tw, tx, avail;
+
+      if (widths[i] <= 0)
+        continue;
+      avail = widths[i] - (on ? 14 : 0);
+      t = croFit(titles[i], a, MAX(avail, 8));
+      tw = [t sizeWithAttributes: a].width;
+      /* Size is right-aligned, as its numbers are; the arrow follows */
+      tx = (i == 1) ? x + widths[i] - tw - (on ? 14 : 0) : x + (i == 0 ? 12 : 0);
+      [t drawInRect: NSMakeRect(tx, floor((NSHeight(bb) - h) / 2), tw + 1, h) withAttributes: a];
+      if (on)
+        {
+          NSBezierPath *p = [NSBezierPath bezierPath];
+          CGFloat ax = tx + tw + 8, ay = NSMidY(bb), d = croSortAscending ? 1 : -1;
+          /* up for ascending, in a flipped or unflipped bar alike */
+          if ([self isFlipped])
+            d = -d;
+          [p moveToPoint: NSMakePoint(ax - 4, ay - 2 * d)];
+          [p lineToPoint: NSMakePoint(ax, ay + 2 * d)];
+          [p lineToPoint: NSMakePoint(ax + 4, ay - 2 * d)];
+          [p setLineWidth: 1.6];
+          [p setLineCapStyle: NSRoundLineCapStyle];
+          [p setLineJoinStyle: NSRoundLineJoinStyle];
+          [croInk(1.0) setStroke];
+          [p stroke];
+        }
+      x += widths[i] + CroColGap;
+    }
+}
+
+- (void) mouseDown: (NSEvent *)e
+{
+  NSPoint pt = [self convertPoint: [e locationInWindow] fromView: nil];
+  CGFloat x0, x;
+  CroCols c = [self croCols: &x0];
+  CGFloat widths[4] = { c.name, c.size, c.mod, c.kind };
+  int i;
+
+  x = x0;
+  for (i = 0; i < 4; i++)
+    {
+      if (widths[i] <= 0)
+        continue;
+      if (pt.x >= x - CroColGap / 2 && pt.x < x + widths[i] + CroColGap / 2)
+        {
+          [ui sortBy: (CroSortKey)i];
+          return;
+        }
+      x += widths[i] + CroColGap;
+    }
+}
+
+- (NSMenu *) menuForEvent: (NSEvent *)e
+{
+  NSMenu *menu = AUTORELEASE([[NSMenu alloc] initWithTitle: @"Sort"]);
+  NSString *titles[4] = { @"Sort by Name", @"Sort by Size", @"Sort by Modified", @"Sort by Kind" };
+  int i;
+
+  for (i = 0; i < 4; i++)
+    {
+      NSMenuItem *it = (NSMenuItem *)[menu addItemWithTitle: titles[i] action: @selector(sortMenuPicked:) keyEquivalent: @""];
+      [it setTarget: ui];
+      [it setTag: i];
+      [it setState: (int)croSortKey == i ? NSOnState : NSOffState];
+    }
+  [menu addItem: [NSMenuItem separatorItem]];
+  {
+    NSMenuItem *it = (NSMenuItem *)[menu addItemWithTitle: @"Reverse order" action: @selector(sortMenuPicked:) keyEquivalent: @""];
+    [it setTarget: ui];
+    [it setTag: 99];
+  }
+  return menu;
+}
+@end
+
+/* The row whose name is exactly NAME (the stock compare), in any order. */
+static void
+croSelectExact(NSSavePanel *p, NSMatrix *m, NSString *name)
+{
+  NSInteger i, n = [m numberOfRows];
+
+  for (i = 0; i < n; i++)
+    {
+      NSString *cs = [[m cellAtRow: i column: 0] stringValue];
+      if ([cs length] == [name length] && [p _compareFilename: cs with: name] == NSOrderedSame)
+        {
+          [m deselectAllCells];
+          [m selectCellAtRow: i column: 0];
+          [m scrollCellToVisibleAtRow: i column: 0];
+          return;
+        }
+    }
+}
 
 /* ---- the panel classes ----------------------------------------------------
  * The same additions on both (NSOpenPanel is a subclass of NSSavePanel, so
@@ -1642,6 +2100,36 @@ croRun(NSString *tool, NSArray *args, NSString **out)
 {                                                                                \
   [super browserDidScroll: sender];                                              \
   [_croUI refresh];                                                              \
+}                                                                                \
+/* sortable columns: the stock rows, then the theme's order              */     \
+- (void) browser: (NSBrowser *)b createRowsForColumn: (NSInteger)column          \
+        inMatrix: (NSMatrix *)m                                                  \
+{                                                                                \
+  [super browser: b createRowsForColumn: column inMatrix: m];                    \
+  [_croUI sortMatrix: m column: column];                                         \
+}                                                                                \
+/* the stock name lookups stop at the first name past the one sought   */     \
+/* (they assume name order); with the theme's order, look at every row */     \
+- (void) _selectCellName: (NSString *)title                                      \
+{                                                                                \
+  NSMatrix *m;                                                                   \
+  [super _selectCellName: title];                                                \
+  m = [[_croUI browser] matrixInColumn: [[_croUI browser] lastColumn]];          \
+  if (m != nil && [m selectedCell] == nil)                                       \
+    croSelectExact(self, m, title);                                              \
+}                                                                                \
+- (void) controlTextDidChange: (NSNotification *)n                               \
+{                                                                                \
+  NSMatrix *m;                                                                   \
+  NSString *s;                                                                   \
+  [super controlTextDidChange: n];                                               \
+  if (!IS_SAVE)                                                                  \
+    return;                                                                      \
+  s = [[[n userInfo] objectForKey: @"NSFieldEditor"] string];                    \
+  m = [[_croUI browser] matrixInColumn: [[_croUI browser] lastColumn]];          \
+  if (m != nil && [s length] > 0 && ![s isAbsolutePath]                          \
+      && ![[[m selectedCell] stringValue] isEqualToString: s])                   \
+    croSelectExact(self, m, s);                                                  \
 }                                                                                \
 - (void) _setupForDirectory: (NSString *)path file: (NSString *)name             \
 {                                                                                \
