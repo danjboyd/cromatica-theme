@@ -2992,6 +2992,9 @@ CromaticaRunAppMenu(NSView *owner, NSPoint anchor, BOOL keyboard)
                                      styleMask: NSBorderlessWindowMask
                                        backing: NSBackingStoreBuffered
                                          defer: NO];
+  /* the panel is ours: closing keeps it, and it goes with this pool
+     (password-manager measured 19 kB kept per opening, 2026-12-30) */
+  [panel setReleasedWhenClosed: NO];
   [panel setLevel: NSPopUpMenuWindowLevel];
   [panel setHasShadow: YES];
   [panel setAcceptsMouseMovedEvents: YES];
@@ -3228,6 +3231,7 @@ CromaticaRunAppMenu(NSView *owner, NSPoint anchor, BOOL keyboard)
     }
   [panel orderOut: nil];
   [panel close];
+  AUTORELEASE(panel);
   croXFlush();
   if (croDebugMenu())
     NSLog(@"appmenu: closed");
@@ -3827,6 +3831,7 @@ CromaticaRunSleeve(NSPopUpButtonCell *cell, NSRect frame, NSView *view)
                         styleMask: NSBorderlessWindowMask
                           backing: NSBackingStoreBuffered
                             defer: NO];
+  [panel setReleasedWhenClosed: NO];   /* ours: released after close, below */
   [panel setLevel: NSPopUpMenuWindowLevel];
   [panel setHasShadow: YES];
   [panel setAcceptsMouseMovedEvents: YES];
@@ -3940,6 +3945,7 @@ CromaticaRunSleeve(NSPopUpButtonCell *cell, NSRect frame, NSView *view)
     }
   [panel orderOut: nil];
   [panel close];
+  AUTORELEASE(panel);
   croXFlush();
   if (chosen >= 0)
     [m performActionForItemAtIndex: chosen];
