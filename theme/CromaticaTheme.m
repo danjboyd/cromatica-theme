@@ -1189,7 +1189,14 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
      Probing first keeps the common case at a single enumeration. */
   if (fontsRegistered && [NSFont fontWithName: @"CromaticaSans-Regular" size: 12] == nil)
     {
-      [[GSFontEnumerator sharedEnumerator] refreshFontCache];
+      GSFontEnumerator *fonts = [GSFontEnumerator sharedEnumerator];
+
+      /* gnustep-cli's Windows toolchain (0.1.16) has a libs-gui without it.
+         Listing the fonts again replaces the old lists, too. */
+      if ([fonts respondsToSelector: @selector(refreshFontCache)])
+        [fonts performSelector: @selector(refreshFontCache)];
+      else
+        [fonts enumerateFontsAndFamilies];
       NSDebugLLog(@"Cromatica", @"refreshed the font cache for the bundled fonts");
     }
   CRO_PERF_END("ActivateFontProbe");
