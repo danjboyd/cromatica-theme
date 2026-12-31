@@ -261,7 +261,13 @@ registerBundledFonts(NSBundle *bundle)
   if (fontsRegistered)
     return;
   dir = [[bundle resourcePath] stringByAppendingPathComponent: @"Fonts"];
+  /* Fontconfig takes UTF-8 on Windows, where -fileSystemRepresentation is
+   * made of wide characters. */
+#ifdef _WIN32
+  if (FcConfigAppFontAddDir(NULL, (const FcChar8 *)[dir UTF8String]))
+#else
   if (FcConfigAppFontAddDir(NULL, (const FcChar8 *)[dir fileSystemRepresentation]))
+#endif
     {
       fontsRegistered = YES;
     }
@@ -1023,7 +1029,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
 
 + (NSString *) cromaticaVersion
 {
-  return @"0.1.2";
+  return @"0.1.3";
 }
 
 - (id) initWithBundle: (NSBundle *)bundle
@@ -1189,7 +1195,14 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
      Probing first keeps the common case at a single enumeration. */
   if (fontsRegistered && [NSFont fontWithName: @"CromaticaSans-Regular" size: 12] == nil)
     {
-      [[GSFontEnumerator sharedEnumerator] refreshFontCache];
+      GSFontEnumerator *fonts = [GSFontEnumerator sharedEnumerator];
+
+      /* gnustep-cli's Windows toolchain (0.1.16) has a libs-gui without it.
+         Listing the fonts again replaces the old lists, too. */
+      if ([fonts respondsToSelector: @selector(refreshFontCache)])
+        [fonts performSelector: @selector(refreshFontCache)];
+      else
+        [fonts enumerateFontsAndFamilies];
       NSDebugLLog(@"Cromatica", @"refreshed the font cache for the bundled fonts");
     }
   CRO_PERF_END("ActivateFontProbe");
@@ -2231,8 +2244,12 @@ croSegSeam(NSRect group, CGFloat top, BOOL fl, CGFloat H, CGFloat a, CGFloat m, 
         }
       [NSGraphicsContext restoreGraphicsState];
 
-      /* CMP-06: the marked segment's focus ring, inside its region */
+      /* CMP-06: the marked segment's focus ring, inside its region; only
+         while its window is key, as for every other ring (ST-06): an
+         inactive window showed the ring around a muted segment (Daniel,
+         2026-12-30, #14892) */
       if ([controlView isKindOfClass: [NSSegmentedControl class]]
+          && [[controlView window] isKeyWindow]
           && [controlView respondsToSelector: @selector(trellisFocusedSegment)])
         {
           NSInteger f = ((NSInteger (*)(id, SEL))[controlView methodForSelector: @selector(trellisFocusedSegment)])
