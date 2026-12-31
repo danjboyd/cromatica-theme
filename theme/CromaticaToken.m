@@ -18,7 +18,12 @@
 
 #import <AppKit/AppKit.h>
 #import <objc/runtime.h>
+#ifndef _WIN32
 #include <dlfcn.h>
+#else
+#import "CromaticaWindowSystem.h"
+#define dlsym(handle, name) croFindFunction(name)
+#endif
 #import <GNUstepGUI/GSTheme.h>
 #import "CromaticaWindow.h"
 extern BOOL CromaticaIsOnToggle(NSCell *cell);   /* CromaticaTheme.m, CMP-05 */
