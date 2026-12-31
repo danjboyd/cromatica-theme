@@ -1029,7 +1029,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
 
 + (NSString *) cromaticaVersion
 {
-  return @"0.1.3";
+  return @"0.1.4";
 }
 
 - (id) initWithBundle: (NSBundle *)bundle
@@ -1262,6 +1262,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
   CRO_PERF_BEGIN("ActFilePanel");
   CromaticaFilePanelActivate();
   CRO_PERF_END("ActFilePanel");
+  croFocusVisibleActivate(YES);
   CRO_PERF_BEGIN("ActToken");
   CromaticaTokenActivate();
   CRO_PERF_END("ActToken");
@@ -1313,6 +1314,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
       stockScrollerSetEnabled = NULL;
     }
   CromaticaFilePanelDeactivate();
+  croFocusVisibleActivate(NO);
   CromaticaTokenDeactivate();
   CromaticaKindsDeactivate();
   CromaticaIdentityDeactivate();
@@ -3788,8 +3790,58 @@ croSegFocusRect(NSSegmentedControl *sc, NSRect r, BOOL fl)
   return r;
 }
 
+/* ST-06 (:focus-visible): a control's ring shows only when focus came by
+ * keyboard (Tab, Shift-Tab, a key equivalent) and its window is key. The
+ * window remembers, per first-responder change, whether the event behind
+ * it was a key press. Text fields keep their ring on click, as browsers
+ * do for text inputs. */
+static char croFocusByKeyKey;
+static IMP stockMakeFirstResponder = NULL;
+
+static BOOL
+croMakeFirstResponder(id self, SEL _cmd, NSResponder *r)
+{
+  BOOL ok = ((BOOL (*)(id, SEL, NSResponder *))stockMakeFirstResponder)(self, _cmd, r);
+  if (ok)
+    {
+      NSEvent *e = [NSApp currentEvent];
+      objc_setAssociatedObject(self, &croFocusByKeyKey,
+                               [NSNumber numberWithBool: e == nil || [e type] == NSKeyDown],
+                               OBJC_ASSOCIATION_RETAIN);
+    }
+  return ok;
+}
+
+static void
+croFocusVisibleActivate(BOOL on)
+{
+  Method m = class_getInstanceMethod([NSWindow class], @selector(makeFirstResponder:));
+
+  if (on && m != NULL && stockMakeFirstResponder == NULL)
+    stockMakeFirstResponder = method_setImplementation(m, (IMP)croMakeFirstResponder);
+  else if (!on && m != NULL && stockMakeFirstResponder != NULL)
+    {
+      method_setImplementation(m, stockMakeFirstResponder);
+      stockMakeFirstResponder = NULL;
+    }
+}
+
+static BOOL
+croFocusVisible(NSView *view)
+{
+  NSWindow *w = [view window];
+  NSNumber *byKey = w ? objc_getAssociatedObject(w, &croFocusByKeyKey) : nil;
+
+  if (getenv("CROMATICA_DEBUG_FOCUS_ALWAYS") != NULL)
+    return YES;
+  /* no record (focus set before the theme loaded): keep the old behaviour */
+  return byKey == nil || ([byKey boolValue] && ([w isKeyWindow] || [w isMainWindow]));
+}
+
 - (void) drawFocusFrame: (NSRect)frame view: (NSView *)view
 {
+  if (![view isKindOfClass: [NSTextField class]] && !croFocusVisible(view))
+    return;
   if ([view isKindOfClass: [NSSegmentedControl class]])
     {
       if (inTrellisWindow(view))

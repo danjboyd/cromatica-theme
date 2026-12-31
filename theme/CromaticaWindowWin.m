@@ -29,14 +29,6 @@ croWMShadow(NSWindow *w, unsigned long extents[4])
   return NO;
 }
 
-/* The backend knows a menu window by its level. */
-void
-CromaticaMarkMenuWindow(NSWindow *w, BOOL dropdown)
-{
-  (void)w;
-  (void)dropdown;
-}
-
 /* GNUstep's own loops do it: Windows' would need a frame of its own. */
 BOOL
 croWMMoveResize(NSWindow *w, int direction)

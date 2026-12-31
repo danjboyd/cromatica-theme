@@ -6,6 +6,11 @@
  * key state is set directly (no window manager needed). Pass when:
  *   key:      the focused control draws differently from the other (ring);
  *   not key:  the two draw the same pixels (no ring).
+ * Then the real path, redrawing only what is marked: after
+ * resignKeyWindow the ring is gone, after becomeKeyWindow it is back
+ * (Cromatica's INA-01 observer marks the window for redraw). A control
+ * step turns key off without a notification and checks the ring stays,
+ * so the test can see a missing redraw.
  * Run with -GSTheme <Cromatica.theme>. Exit 0 on pass, 1 on fail, 2 if
  * the setup is wrong (theme not active, no focused segment). */
 #import <AppKit/AppKit.h>
@@ -37,14 +42,18 @@ control(NSRect r)
   return s;
 }
 
+static BOOL forceDisplay = YES;
+
 static NSBitmapImageRep *
 shot(NSView *v)
 {
   NSBitmapImageRep *b;
 
-  /* from the window's own backing, after a full redraw: a cached
-     display draws outside the window, where it isn't key */
-  [[v window] display];
+  /* from the window's own backing, after a full redraw unless the test
+     is checking what displayIfNeeded alone redraws: a cached display
+     draws outside the window, where it isn't key */
+  if (forceDisplay)
+    [[v window] display];
   [v lockFocus];
   b = [[NSBitmapImageRep alloc] initWithFocusedViewRect: [v bounds]];
   [v unlockFocus];
@@ -121,6 +130,26 @@ main(int argc, const char **argv)
         { printf("FAIL inactive window: the focused control still shows a ring\n"); bad = 1; }
       else
         printf("ok   inactive window: no ring\n");
+
+      w->key = YES; [w becomeKeyWindow]; [w display];
+      forceDisplay = NO;
+      w->key = NO; [w displayIfNeeded];
+      if (same(shot(focused), shot(other)))
+        {
+          fprintf(stderr, "setup: redrawn without a key notification; the transition checks can't see a missing redraw\n");
+          return 2;
+        }
+      w->key = YES; [w display];
+      w->key = NO; [w resignKeyWindow]; [w displayIfNeeded];
+      if (!same(shot(focused), shot(other)))
+        { printf("FAIL resign key: the ring stays until something else redraws\n"); bad = 1; }
+      else
+        printf("ok   resign key: the ring goes\n");
+      w->key = YES; [w becomeKeyWindow]; [w displayIfNeeded];
+      if (same(shot(focused), shot(other)))
+        { printf("FAIL become key: no ring until something else redraws\n"); bad = 1; }
+      else
+        printf("ok   become key: the ring comes back\n");
       return bad;
     }
 }

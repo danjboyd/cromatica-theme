@@ -13,11 +13,6 @@ BOOL CromaticaChromeExpected(void);
 
 /* Theme activation: F10 opens the application menu (MNU-01). */
 void CromaticaWindowActivate(void);
-/* Before a menu window maps: tell the WM it is a menu ("dropdown" for
- * lists that hang from a control or the plane, "popup" for context
- * menus). libs-back types every NSPopUpMenuWindowLevel window as a
- * dialog, which GNOME Shell scales open from its centre. */
-void CromaticaMarkMenuWindow(NSWindow *w, BOOL dropdown);
 /* MNU-01/02: cut a menu view's corners (radius 3; the top-left square
  * for attached lists) and draw its 1 pt border, or a square border where
  * cut corners can't show (no compositor, or no alpha). openTop: no

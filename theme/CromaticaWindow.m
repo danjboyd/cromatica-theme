@@ -236,28 +236,6 @@ CromaticaMenuShape(NSView *v, BOOL squareTopLeft, NSColor *border, BOOL openTop)
 }
 
 #ifndef _WIN32
-void
-CromaticaMarkMenuWindow(NSWindow *w, BOOL dropdown)
-{
-  Display *d = croDisplay();
-  Window xw;
-  Atom type;
-
-  if (d == NULL || w == nil)
-    return;
-  if ((xw = croXWindow(w)) == None)
-    return;
-  /* The menu type, not DROPDOWN_MENU/POPUP_MENU: those are for
-     override-redirect windows, and GNUstep's menus are managed ones,
-     which mutter may then treat as normal windows (and animate them).
-     MENU is what libs-back gives submenus already; GNOME Shell maps it
-     without the dialog's grow-from-centre (Daniel, 2026-12-22). */
-  (void)dropdown;
-  type = XInternAtom(d, "_NET_WM_WINDOW_TYPE_MENU", False);
-  XChangeProperty(d, xw, XInternAtom(d, "_NET_WM_WINDOW_TYPE", False), XA_ATOM, 32,
-                  PropModeReplace, (unsigned char *)&type, 1);
-}
-
 static BOOL
 croSupports(Display *d, const char *name)
 {
