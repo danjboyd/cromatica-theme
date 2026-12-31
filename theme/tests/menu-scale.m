@@ -1,5 +1,6 @@
 /* Do the application menu and a pop-up's sleeve open where they belong, at the
- * scale that -GSScaleFactor gives? Frames on the screen are in pixels.
+ * scale that -GSScaleFactor gives? Frames on the screen are in pixels. And does
+ * a context menu light the row under the pointer when the release came first?
  * Run by menu-scale.sh. */
 #import <AppKit/AppKit.h>
 #include <X11/Xlib.h>
@@ -92,6 +93,97 @@ opened(NSWindow *w, void (^open)(void))
   [t invalidate];
 }
 
+/* A context menu, opened by a press that is released before it opens (a web
+ * view's menu takes a while), released once it's open, or dragged to a row.
+ * The press is at time 0, so the X server's moves are all newer. */
+typedef enum { ReleasedBefore, ReleasedAfter, Dragged } Opening;
+
+@interface Context : NSObject
+{
+@public
+  NSMenu *menu;
+  Opening how;
+  int turns;
+  NSInteger lit;
+  NSString *chosen;
+}
+- (void) step: (NSTimer *)t;
+- (void) choose: (id)sender;
+@end
+
+@implementation Context
+- (void) choose: (id)sender
+{
+  chosen = [[sender title] copy];
+}
+
+- (void) post: (NSEventType)type
+{
+  NSMenuView *mv = [menu menuRepresentation];
+  NSRect r = [mv convertRect: [mv rectOfItemAtIndex: 1] toView: nil];
+
+  [NSApp postEvent: [NSEvent mouseEventWithType: type location: NSMakePoint(NSMidX(r), NSMidY(r)) modifierFlags: 0
+                                      timestamp: 1 windowNumber: [[mv window] windowNumber] context: nil
+                                    eventNumber: 0 clickCount: 1 pressure: 1] atStart: NO];
+}
+
+- (void) step: (NSTimer *)t
+{
+  NSMenuView *mv = [menu menuRepresentation];
+  NSWindow *w = [mv window];
+
+  turns++;
+  if (turns == 1 || w == nil)
+    return;
+  panel = [mv convertRect: [mv rectOfItemAtIndex: 1] toView: nil];
+  panel.origin = [w convertBaseToScreen: panel.origin];
+  if (turns == 3 && how == ReleasedAfter)
+    [self post: NSRightMouseUp];
+  if (turns == 6 && how == Dragged)
+    [self post: NSRightMouseDragged];
+  if (turns == 12)
+    {
+      lit = [mv highlightedItemIndex];
+      if (how == Dragged)
+        [self post: NSRightMouseUp];
+      else
+        {
+          [self post: NSLeftMouseDown];
+          [self post: NSLeftMouseUp];
+        }
+    }
+  if (turns > 5)
+    nudge();
+  if (turns > 60)
+    {
+      printf("FAIL the context menu doesn't close\n");
+      exit(1);
+    }
+}
+@end
+
+static void
+contextMenu(NSWindow *w, Opening how, NSString *name)
+{
+  Context *c = [Context new];
+  NSTimer *t = [NSTimer timerWithTimeInterval: 0.1 target: c selector: @selector(step:) userInfo: nil repeats: YES];
+  NSEvent *press = [NSEvent mouseEventWithType: NSRightMouseDown location: NSMakePoint(60, 200) modifierFlags: 0
+                                     timestamp: 0 windowNumber: [w windowNumber] context: nil
+                                   eventNumber: 0 clickCount: 1 pressure: 1];
+
+  c->how = how;
+  c->lit = -1;
+  c->menu = [[NSMenu alloc] initWithTitle: @""];
+  [c->menu setAutoenablesItems: NO];
+  for (NSString *s in @[@"Open link", @"Copy link", @"Select all"])
+    [[c->menu addItemWithTitle: s action: @selector(choose:) keyEquivalent: @""] setTarget: c];
+  [[NSRunLoop currentRunLoop] addTimer: t forMode: NSEventTrackingRunLoopMode];
+  [NSMenu popUpContextMenu: c->menu withEvent: press forView: [w contentView]];
+  [t invalidate];
+  check(c->lit == 1, [NSString stringWithFormat: @"a context menu %@: the row under the pointer lights (%d)", name, (int)c->lit]);
+  check([c->chosen isEqualToString: @"Copy link"], [NSString stringWithFormat: @"a context menu %@: that row is chosen (%@)", name, c->chosen]);
+}
+
 static void
 settle(void)
 {
@@ -174,6 +266,13 @@ main(void)
       vis = [[w screen] visibleFrame];
       printf("     scale %g, screen %s\n", k, [NSStringFromRect(vis) UTF8String]);
       sleeve(w, b, @"in the middle", NO);
+      settle();
+      contextMenu(w, ReleasedBefore, @"released before it opens");
+      settle();
+      contextMenu(w, ReleasedAfter, @"released after it opens");
+      settle();
+      contextMenu(w, Dragged, @"with a drag");
+      settle();
 
       /* As far right as it goes with the button still on the screen, where the
        * longest title doesn't fit. */

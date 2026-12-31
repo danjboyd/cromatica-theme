@@ -3058,7 +3058,8 @@ croCtxViewPoint(NSView *v, NSPoint screen)
   NSPoint start = croCtxScreenPoint(theEvent);
   NSUInteger openMask = NSRightMouseUpMask | NSLeftMouseUpMask
     | NSRightMouseDraggedMask | NSLeftMouseDraggedMask
-    | NSLeftMouseDownMask | NSRightMouseDownMask | NSKeyDownMask | NSAppKitDefinedMask;
+    | NSLeftMouseDownMask | NSRightMouseDownMask | NSKeyDownMask | NSAppKitDefinedMask
+    | NSMouseMovedMask;
   NSEvent *e;
   NSInteger chosen = -1;
   BOOL hadMoved;
@@ -3070,6 +3071,10 @@ croCtxViewPoint(NSView *v, NSPoint screen)
   mw = [mv window];
   [CromaticaMotion fadeInWindow: mw duration: 100];
 
+  hadMoved = [mw acceptsMouseMovedEvents];
+  [mw setAcceptsMouseMovedEvents: YES];
+
+  NS_DURING
   /* the opening press: a drag hands over, a release leaves it open */
   while (YES)
     {
@@ -3089,11 +3094,18 @@ croCtxViewPoint(NSView *v, NSPoint screen)
           if (fabs(p.x - start.x) + fabs(p.y - start.y) < 4)
             continue;
           [NSApp postEvent: e atStart: YES];
+          [mw setAcceptsMouseMovedEvents: hadMoved];
           [mv mouseDown: theEvent];
           if ([menu isTransient])
             [menu closeTransient];
-          return;
+          NS_VOIDRETURN;
         }
+      /* a pointer moving with no button down: the release came before the
+         menu did (a web view takes a while to build one). An older move is
+         from before the press. A pointer that stays still keeps this waiting,
+         which does no harm: there's no row to light. */
+      if ([e type] == NSMouseMoved && [e timestamp] < [theEvent timestamp])
+        continue;
       /* a press or a key with no release first: the release went
          missing, so the menu is open and this is the next action */
       [NSApp postEvent: e atStart: YES];
@@ -3101,10 +3113,7 @@ croCtxViewPoint(NSView *v, NSPoint screen)
     }
 
   /* open: wait for the next press or key; the pointer moves the highlight */
-  hadMoved = [mw acceptsMouseMovedEvents];
   ref = [mv convertPoint: [mw mouseLocationOutsideOfEventStream] fromView: nil];
-  [mw setAcceptsMouseMovedEvents: YES];
-  NS_DURING
   while ([menu isTransient] && [mw isVisible])
     {
       e = [NSApp nextEventMatchingMask: NSLeftMouseDownMask | NSRightMouseDownMask
