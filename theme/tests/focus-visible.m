@@ -17,7 +17,9 @@
  *   chain:  theme on, another wrapper of -[NSWindow makeFirstResponder:]
  *           installed over Cromatica's (Trellis does this), theme off,
  *           then focus changes: no crash, and both wrappers still run
- *           once the theme is back on.
+ *           once the theme is back on;
+ *   again:  after that, a click hides the ring and a key press brings it
+ *           back (both of Cromatica's -sendEvent: wrappers are in again).
  * Run with -GSTheme <Cromatica.theme>. Exit 0 on pass, 1 on fail, 2 if
  * the setup is wrong (theme not active, focus didn't move). */
 #import <AppKit/AppKit.h>
@@ -237,6 +239,28 @@ main(int argc, const char **argv)
                    [w firstResponder] == a, otherCalls - before); bad = 1; }
         else
           printf("ok   chain: theme back on, Tab rings, both wrappers run\n");
+
+        /* after the theme went off and on: a click hides, a key press
+           brings the ring back (the -sendEvent: wrapper is in again) */
+        [a selectCellAtRow: 0 column: 0];
+        [b selectCellAtRow: 0 column: 0];
+        [w makeFirstResponder: w];
+        deliver(mouse(NSLeftMouseDown, w, p), mouse(NSLeftMouseUp, w, p));
+        if ([w firstResponder] != a)
+          { fprintf(stderr, "setup: the click after the theme came back didn't focus the group\n"); return 2; }
+        if (!same(shot(a), shot(b)))
+          { printf("FAIL again: a click rings after the theme went off and on\n"); bad = 1; }
+        else
+          {
+            unichar dn = NSDownArrowFunctionKey;
+            NSString *ds = [NSString stringWithCharacters: &dn length: 1];
+            deliver(key(NSKeyDown, w, ds, 116), key(NSKeyUp, w, ds, 116));
+            [b selectCellAtRow: [a selectedRow] column: 0];
+            if (same(shot(a), shot(b)))
+              { printf("FAIL again: no ring on a key press after the theme went off and on\n"); bad = 1; }
+            else
+              printf("ok   again: after the theme went off and on, a click hides and a key brings the ring\n");
+          }
       }
       return bad;
     }

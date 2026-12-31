@@ -3264,17 +3264,26 @@ croLogicalResponder(NSWindow *w)
 /* The plane sits in the key loop just before this view: the window's
    initial first responder, or the next view that can take focus when it
    cannot (disabled, hidden). A view being edited counts as able, since
-   canBecomeKeyView is false for the field that holds the field editor. */
+   canBecomeKeyView is false for the field that holds the field editor.
+   That goes for the views after the first too: Trellis' initial first
+   responder is a placeholder in front of the first control. */
 static NSView *
 croFirstKeyView(NSWindow *w)
 {
-  NSView *v = [w initialFirstResponder];
+  NSView *start = [w initialFirstResponder], *v;
+  id editing = croLogicalResponder(w);
+  NSUInteger n = 0;
 
-  if (v == nil)
+  if (start == nil)
     return [[w contentView] nextValidKeyView];
-  if (v == croLogicalResponder(w) || [v canBecomeKeyView])
-    return v;
-  return [v nextValidKeyView];
+  for (v = start; v != nil && n < 1000; v = [v nextKeyView], n++)
+    {
+      if (n > 0 && v == start)
+        break;
+      if (v == editing || [v canBecomeKeyView])
+        return v;
+    }
+  return nil;
 }
 
 /* WIN-02: Tab onto and off the identity plane, and its keys. YES if the

@@ -1298,6 +1298,10 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
   cromaticaRestore([NSButtonCell class], @selector(setAlternateImage:), &stockButtonSetAltImage);
   cromaticaRestore([NSLevelIndicatorCell class], @selector(drawInteriorWithFrame:inView:),
                    &stockLevelInterior);
+  /* Hooks come off in the reverse order they went on: the focus-visible
+     -sendEvent: wrapper sits over CromaticaWindow's, and the window one
+     puts its saved method back unconditionally, which would drop ours. */
+  croFocusVisibleActivate(NO);
   CromaticaWindowDeactivate();
   CromaticaPathDeactivate();
   CromaticaAlertDeactivate();
@@ -1314,7 +1318,6 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
       stockScrollerSetEnabled = NULL;
     }
   CromaticaFilePanelDeactivate();
-  croFocusVisibleActivate(NO);
   CromaticaTokenDeactivate();
   CromaticaKindsDeactivate();
   CromaticaIdentityDeactivate();
