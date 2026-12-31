@@ -9,11 +9,20 @@
  *   click:  a mouse press on the first group's first radio focuses the group; it must draw the
  *           same pixels as the unfocused one (no ring);
  *   Tab:    a Tab press moves focus to the second group; it must now
- *           differ from the first (ring).
+ *           differ from the first (ring);
+ *   arrow:  a click on the first group, then a Down arrow in it: the ring
+ *           shows (a click hides it only until the keyboard is used);
+ *   key up: a click on the first group, then focus moved to the second
+ *           in code while the last event is a key release: the ring shows;
+ *   chain:  theme on, another wrapper of -[NSWindow makeFirstResponder:]
+ *           installed over Cromatica's (Trellis does this), theme off,
+ *           then focus changes: no crash, and both wrappers still run
+ *           once the theme is back on.
  * Run with -GSTheme <Cromatica.theme>. Exit 0 on pass, 1 on fail, 2 if
  * the setup is wrong (theme not active, focus didn't move). */
 #import <AppKit/AppKit.h>
 #import <GNUstepGUI/GSTheme.h>
+#import <objc/runtime.h>
 
 static NSBitmapImageRep *
 shot(NSView *v)
@@ -77,6 +86,16 @@ group(NSRect r)
   [m setCellSize: NSMakeSize(NSWidth(r), NSHeight(r) / 2)];
   [m selectCellAtRow: 0 column: 0];
   return m;
+}
+
+static int otherCalls = 0;
+static IMP otherStock = NULL;
+
+static BOOL
+otherMakeFirstResponder(id self, SEL _cmd, NSResponder *r)
+{
+  otherCalls++;
+  return ((BOOL (*)(id, SEL, NSResponder *))otherStock)(self, _cmd, r);
 }
 
 static NSEvent *
@@ -154,6 +173,71 @@ main(int argc, const char **argv)
         { printf("FAIL Tab: the focused group shows no ring\n"); bad = 1; }
       else
         printf("ok   Tab: ring\n");
+
+      /* arrow: click the first group, then press Down in it */
+      deliver(mouse(NSLeftMouseDown, w, p), mouse(NSLeftMouseUp, w, p));
+      if ([w firstResponder] != a)
+        { fprintf(stderr, "setup: the second click didn't focus the group\n"); return 2; }
+      {
+        unichar dn = NSDownArrowFunctionKey;
+        NSString *ds = [NSString stringWithCharacters: &dn length: 1];
+        deliver(key(NSKeyDown, w, ds, 116), key(NSKeyUp, w, ds, 116));
+      }
+      [b selectCellAtRow: [a selectedRow] column: 0];
+      if (same(shot(a), shot(b)))
+        { printf("FAIL arrow: no ring after a click and then an arrow key\n"); bad = 1; }
+      else
+        printf("ok   arrow: ring\n");
+      [a selectCellAtRow: 0 column: 0];
+      [b selectCellAtRow: 0 column: 0];
+
+      /* key up: click, a lone key release, then focus moved in code */
+      deliver(mouse(NSLeftMouseDown, w, p), mouse(NSLeftMouseUp, w, p));
+      if ([w firstResponder] != a)
+        { fprintf(stderr, "setup: the third click didn't focus the group\n"); return 2; }
+      {
+        NSEvent *up = key(NSKeyUp, w, @"x", 53), *got;
+        [NSApp postEvent: up atStart: NO];
+        got = [NSApp nextEventMatchingMask: NSAnyEventMask
+                                 untilDate: [NSDate dateWithTimeIntervalSinceNow: 0.3]
+                                    inMode: NSDefaultRunLoopMode dequeue: YES];
+        if (got == nil || [got type] != NSKeyUp)
+          { fprintf(stderr, "setup: the key release didn't arrive\n"); return 2; }
+        [NSApp sendEvent: got];
+      }
+      [w makeFirstResponder: b];
+      if (same(shot(a), shot(b)))
+        { printf("FAIL key up: no ring when focus moves after a key release\n"); bad = 1; }
+      else
+        printf("ok   key up: ring\n");
+
+      /* chain: another wrapper over Cromatica's, then theme off and on */
+      {
+        GSTheme *cro = [[GSTheme theme] retain];  /* setTheme: nil releases it */
+        Method m = class_getInstanceMethod([NSWindow class], @selector(makeFirstResponder:));
+        int before;
+
+        otherStock = method_setImplementation(m, (IMP)otherMakeFirstResponder);
+        [GSTheme setTheme: nil];
+        if ([[GSTheme theme] isKindOfClass: NSClassFromString(@"CromaticaTheme")])
+          { fprintf(stderr, "setup: Cromatica stayed active\n"); return 2; }
+        before = otherCalls;
+        [w makeFirstResponder: a];
+        [w makeFirstResponder: b];
+        if ([w firstResponder] != b || otherCalls != before + 2)
+          { printf("FAIL chain: focus with the theme off (responder ok %d, calls %d)\n",
+                   [w firstResponder] == b, otherCalls - before); bad = 1; }
+        else
+          printf("ok   chain: theme off, focus changes, the other wrapper runs\n");
+        [GSTheme setTheme: cro];
+        before = otherCalls;
+        deliver(key(NSKeyDown, w, @"\t", 23), key(NSKeyUp, w, @"\t", 23));
+        if ([w firstResponder] != a || otherCalls != before + 1 || same(shot(a), shot(b)))
+          { printf("FAIL chain: theme back on (responder ok %d, calls %d)\n",
+                   [w firstResponder] == a, otherCalls - before); bad = 1; }
+        else
+          printf("ok   chain: theme back on, Tab rings, both wrappers run\n");
+      }
       return bad;
     }
 }

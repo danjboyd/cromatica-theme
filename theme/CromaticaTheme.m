@@ -3790,57 +3790,143 @@ croSegFocusRect(NSSegmentedControl *sc, NSRect r, BOOL fl)
   return r;
 }
 
-/* ST-06 (:focus-visible): a control's ring shows only when focus came by
- * keyboard (Tab, Shift-Tab, a key equivalent) and its window is key. The
- * window remembers, per first-responder change, whether the event behind
- * it was a key press. Text fields keep their ring on click, as browsers
- * do for text inputs. */
-static char croFocusByKeyKey;
-static IMP stockMakeFirstResponder = NULL;
+/* ST-06 (:focus-visible): a control's ring hides only when focus came
+ * from the mouse (a press, drag or release), and shows otherwise, and only
+ * while its window is key. The window remembers, per first-responder
+ * change, whether that change came from the mouse; any key press into the
+ * window clears that and redraws the focused control. Text fields and text
+ * views keep their ring on click, as browsers do for text inputs.
+ *
+ * Two NSWindow methods are wrapped. Another part (Trellis does this for
+ * makeFirstResponder:) may wrap the same method after us and keep ours as
+ * its original, so: the saved original is never cleared, the stock method
+ * goes back only while ours is still the one installed, and otherwise ours
+ * stays in the chain and only passes the call on while the theme is off. */
+static char croFocusByMouseKey;
+static BOOL croFocusHooksOn = NO;
+
+typedef struct
+{
+  SEL sel;
+  IMP mine;
+  IMP stock;       /* never cleared once set */
+  BOOL installed;  /* ours is somewhere in the chain */
+} CroWindowHook;
+
+static void
+croWindowHookSet(CroWindowHook *h, BOOL on)
+{
+  Method m = class_getInstanceMethod([NSWindow class], h->sel);
+
+  if (m == NULL)
+    return;
+  if (on && !h->installed)
+    {
+      IMP prev = method_setImplementation(m, h->mine);
+
+      if (prev != h->mine)
+        h->stock = prev;
+      h->installed = YES;
+    }
+  else if (!on && h->installed && method_getImplementation(m) == h->mine)
+    {
+      method_setImplementation(m, h->stock);
+      h->installed = NO;
+    }
+}
+
+static BOOL
+croIsMouseEvent(NSEvent *e)
+{
+  switch ([e type])
+    {
+      case NSLeftMouseDown: case NSLeftMouseUp: case NSLeftMouseDragged:
+      case NSRightMouseDown: case NSRightMouseUp: case NSRightMouseDragged:
+      case NSOtherMouseDown: case NSOtherMouseUp: case NSOtherMouseDragged:
+        return YES;
+      default:
+        return NO;
+    }
+}
+
+static void
+croRedrawFocused(NSWindow *w)
+{
+  NSResponder *r = [w firstResponder];
+
+  if ([r isKindOfClass: [NSView class]])
+    [(NSView *)r setKeyboardFocusRingNeedsDisplayInRect: [(NSView *)r bounds]];
+}
+
+static void
+croSetFocusByMouse(NSWindow *w, BOOL byMouse)
+{
+  NSNumber *old = objc_getAssociatedObject(w, &croFocusByMouseKey);
+
+  if (old != nil && [old boolValue] == byMouse)
+    return;
+  objc_setAssociatedObject(w, &croFocusByMouseKey,
+                           [NSNumber numberWithBool: byMouse],
+                           OBJC_ASSOCIATION_RETAIN);
+  /* the same control can stay focused while its mark changes */
+  if (old != nil)
+    croRedrawFocused(w);
+}
+
+static BOOL croMakeFirstResponder(id self, SEL _cmd, NSResponder *r);
+static void croSendEvent(id self, SEL _cmd, NSEvent *e);
+
+static CroWindowHook croMFRHook = { NULL, (IMP)croMakeFirstResponder, NULL, NO };
+static CroWindowHook croSendHook = { NULL, (IMP)croSendEvent, NULL, NO };
 
 static BOOL
 croMakeFirstResponder(id self, SEL _cmd, NSResponder *r)
 {
-  BOOL ok = ((BOOL (*)(id, SEL, NSResponder *))stockMakeFirstResponder)(self, _cmd, r);
-  if (ok)
+  BOOL ok = ((BOOL (*)(id, SEL, NSResponder *))croMFRHook.stock)(self, _cmd, r);
+
+  if (ok && croFocusHooksOn)
     {
       NSEvent *e = [NSApp currentEvent];
-      objc_setAssociatedObject(self, &croFocusByKeyKey,
-                               [NSNumber numberWithBool: e == nil || [e type] == NSKeyDown],
-                               OBJC_ASSOCIATION_RETAIN);
+
+      croSetFocusByMouse(self, e != nil && croIsMouseEvent(e));
     }
   return ok;
 }
 
 static void
+croSendEvent(id self, SEL _cmd, NSEvent *e)
+{
+  if (croFocusHooksOn && [e type] == NSKeyDown)
+    croSetFocusByMouse(self, NO);
+  ((void (*)(id, SEL, NSEvent *))croSendHook.stock)(self, _cmd, e);
+}
+
+static void
 croFocusVisibleActivate(BOOL on)
 {
-  Method m = class_getInstanceMethod([NSWindow class], @selector(makeFirstResponder:));
-
-  if (on && m != NULL && stockMakeFirstResponder == NULL)
-    stockMakeFirstResponder = method_setImplementation(m, (IMP)croMakeFirstResponder);
-  else if (!on && m != NULL && stockMakeFirstResponder != NULL)
-    {
-      method_setImplementation(m, stockMakeFirstResponder);
-      stockMakeFirstResponder = NULL;
-    }
+  croMFRHook.sel = @selector(makeFirstResponder:);
+  croSendHook.sel = @selector(sendEvent:);
+  croFocusHooksOn = on;
+  croWindowHookSet(&croMFRHook, on);
+  croWindowHookSet(&croSendHook, on);
 }
 
 static BOOL
 croFocusVisible(NSView *view)
 {
   NSWindow *w = [view window];
-  NSNumber *byKey = w ? objc_getAssociatedObject(w, &croFocusByKeyKey) : nil;
+  NSNumber *byMouse = w ? objc_getAssociatedObject(w, &croFocusByMouseKey) : nil;
 
   if (getenv("CROMATICA_DEBUG_FOCUS_ALWAYS") != NULL)
     return YES;
   /* no record (focus set before the theme loaded): keep the old behaviour */
-  return byKey == nil || ([byKey boolValue] && ([w isKeyWindow] || [w isMainWindow]));
+  return byMouse == nil || (![byMouse boolValue] && ([w isKeyWindow] || [w isMainWindow]));
 }
 
 - (void) drawFocusFrame: (NSRect)frame view: (NSView *)view
 {
-  if (![view isKindOfClass: [NSTextField class]] && !croFocusVisible(view))
+  if (![view isKindOfClass: [NSTextField class]] && ![view isKindOfClass: [NSText class]]
+      && !croFocusVisible(view))
     return;
   if ([view isKindOfClass: [NSSegmentedControl class]])
     {
