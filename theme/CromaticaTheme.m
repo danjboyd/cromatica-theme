@@ -1029,7 +1029,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
 
 + (NSString *) cromaticaVersion
 {
-  return @"0.1.4";
+  return @"0.1.5";
 }
 
 - (id) initWithBundle: (NSBundle *)bundle

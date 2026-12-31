@@ -3,6 +3,9 @@
 --tr-action-bar-item-padding: 14px;
 --tr-action-bar-seam: 12px;
 --tr-nav-rail-width: 56px;
+--tr-tab-selected-fill: transparent;
+--tr-tab-group-gap: 4px;
+--tr-tab-group-radius: 6px;
 --tr-accent: -tr-system(croPetrolFace, #195D6C);
 --tr-accent-text: #FFFDF6;
 --tr-highlight: -tr-system(croHighlight, #C9E3DF);
