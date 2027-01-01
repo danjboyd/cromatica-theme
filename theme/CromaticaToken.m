@@ -26,12 +26,14 @@
 #endif
 #import <GNUstepGUI/GSTheme.h>
 #import "CromaticaWindow.h"
+#import "CromaticaHook.h"
 extern BOOL CromaticaIsOnToggle(NSCell *cell);   /* CromaticaTheme.m, CMP-05 */
 extern BOOL CromaticaIsOnColourLabel(NSColor *c); /* CromaticaTheme.m, TOK-07j */
 extern BOOL CromaticaViewInInactiveWindow(NSView *v); /* CromaticaTheme.m, INA-01 */
 extern BOOL CromaticaIsDark(void);                     /* CromaticaTheme.m */
 
 static IMP stockTokenDrawInterior = NULL;
+static CroHook hTokenInterior;   /* hooks: defined above CromaticaTokenActivate */
 
 static const CGFloat TokH = 22, TokGap = 4, TokPadX = 8, TokInset = 8;
 
@@ -73,6 +75,7 @@ croTokenPath(NSRect r, BOOL flipped)
 static void
 croTokenDrawInterior(id self, SEL _cmd, NSRect frame, NSView *view)
 {
+  CRO_PASS_VOID(hTokenInterior, void (*)(id, SEL, NSRect, NSView *), frame, view);
   NSTokenFieldCell *cell = self;
   NSCharacterSet *sep;
   NSMutableArray *tokens = [NSMutableArray array];
@@ -158,6 +161,7 @@ croTokenDrawInterior(id self, SEL _cmd, NSRect frame, NSView *view)
  * clear button mirrors it at the trailing edge. libs-gui splits off
  * fixed 16 pt strips at the very edges. */
 static IMP stockSearchBtn, stockSearchText, stockCancelBtn, stockSearchDraw;
+static CroHook hSearchBtn, hSearchText, hCancelBtn, hSearchDraw;
 
 @interface NSView (CromaticaTokenStyle)
 - (NSString *) GSThemeStyle;
@@ -174,12 +178,14 @@ static const CGFloat CroSearchLead = 10, CroSearchIcon = 16, CroSearchText = 32;
 static NSRect
 croSearchButtonRect(id self, SEL _cmd, NSRect r)
 {
+  CRO_PASS(hSearchBtn, NSRect (*)(id, SEL, NSRect), r);
   return NSMakeRect(NSMinX(r) + CroSearchLead, NSMinY(r), CroSearchIcon, NSHeight(r));
 }
 
 static NSRect
 croCancelButtonRect(id self, SEL _cmd, NSRect r)
 {
+  CRO_PASS(hCancelBtn, NSRect (*)(id, SEL, NSRect), r);
   return NSMakeRect(NSMaxX(r) - CroSearchLead - CroSearchIcon, NSMinY(r), CroSearchIcon, NSHeight(r));
 }
 
@@ -188,6 +194,7 @@ croCancelButtonRect(id self, SEL _cmd, NSRect r)
 static NSRect
 croSearchTextRect(id self, SEL _cmd, NSRect r)
 {
+  CRO_PASS(hSearchText, NSRect (*)(id, SEL, NSRect), r);
   CGFloat x = NSMinX(r) + CroSearchText;
   CGFloat end = NSMaxX(r) - CroSearchLead - CroSearchIcon - 4;
   NSFont *f = [self font];
@@ -205,6 +212,7 @@ croSearchTextRect(id self, SEL _cmd, NSRect r)
 static void
 croSearchDraw(id self, SEL _cmd, NSRect frame, NSView *view)
 {
+  CRO_PASS_VOID(hSearchDraw, void (*)(id, SEL, NSRect, NSView *), frame, view);
   NSRect tr = croSearchTextRect(self, _cmd, frame);
 
   /* NSActionCell's drawWithFrame:inView: records the control view, and
@@ -227,10 +235,12 @@ croSearchDraw(id self, SEL _cmd, NSRect frame, NSView *view)
  * editing starts and ends. Added to NSSearchField, calling the inherited
  * method first. */
 static IMP inhSearchBecome, inhSearchEnd;
+static CroHook hSearchBecome, hSearchEnd;
 
 static BOOL
 croSearchBecome(id self, SEL _cmd)
 {
+  CRO_PASS(hSearchBecome, BOOL (*)(id, SEL));
   BOOL ok = ((BOOL (*)(id, SEL))inhSearchBecome)(self, _cmd);
   [self setNeedsDisplay: YES];
   return ok;
@@ -239,37 +249,22 @@ croSearchBecome(id self, SEL _cmd)
 static void
 croSearchEnd(id self, SEL _cmd, NSNotification *n)
 {
+  CRO_PASS_VOID(hSearchEnd, void (*)(id, SEL, id), n);
   ((void (*)(id, SEL, id))inhSearchEnd)(self, _cmd, n);
   [self setNeedsDisplay: YES];
-}
-
-static void
-croSwap(Class c, SEL s, IMP imp, IMP *stock)
-{
-  Method m = class_getInstanceMethod(c, s);
-  if (m != NULL && *stock == NULL)
-    *stock = method_setImplementation(m, imp);
-}
-
-static void
-croRestore(Class c, SEL s, IMP *stock)
-{
-  if (*stock != NULL)
-    {
-      method_setImplementation(class_getInstanceMethod(c, s), *stock);
-      *stock = NULL;
-    }
 }
 
 /* CMP-13: a bezelled field's fill is the theme's (field, read-only or
  * disabled, drawn with the border); libs-gui then painted the default
  * text background over it, so read-only and disabled fields came out
  * white. Skip that when the cell still has the default background. */
-static IMP stockFieldBackground;
+static IMP stockFieldBackground, stockTitleRect, stockFormTitleRect;
+static CroHook hFieldBackground, hTitleRect, hFormTitleRect;
 
 static void
 croFieldBackground(id self, SEL _cmd, NSRect frame, NSView *view)
 {
+  CRO_PASS_VOID(hFieldBackground, void (*)(id, SEL, NSRect, NSView *), frame, view);
   if ([self isBezeled] && [[self backgroundColor] isEqual: [NSColor textBackgroundColor]])
     return;
   ((void (*)(id, SEL, NSRect, NSView *))stockFieldBackground)(self, _cmd, frame, view);
@@ -286,13 +281,11 @@ static BOOL croInsetOn;
 static NSRect
 croTitleRect(id self, SEL _cmd, NSRect b)
 {
-  static IMP cellTitle;
+  CRO_PASS(hTitleRect, NSRect (*)(id, SEL, NSRect), b);
   NSRect r;
   CGFloat want, d;
 
-  if (cellTitle == NULL)
-    cellTitle = class_getMethodImplementation([NSCell class], _cmd);
-  r = ((NSRect (*)(id, SEL, NSRect))cellTitle)(self, _cmd, b);
+  r = ((NSRect (*)(id, SEL, NSRect))CroHookStock(&hTitleRect))(self, _cmd, b);
   if (!croInsetOn || ![self isBezeled]
       || [self isKindOfClass: [NSSearchFieldCell class]]
       || [self isKindOfClass: [NSTokenFieldCell class]])
@@ -325,10 +318,12 @@ croTitleRect(id self, SEL _cmd, NSRect b)
  * as if the cell had no scroller when the items fit (the width then
  * leaves no room for one), and take it away from the scroll view. */
 static IMP stockComboLayout;
+static CroHook hComboLayout;
 
 static void
 croComboLayout(id self, SEL _cmd, NSComboBoxCell *cell)
 {
+  CRO_PASS_VOID(hComboLayout, void (*)(id, SEL, NSComboBoxCell *), cell);
   BOOL fits = [cell numberOfItems] <= [cell numberOfVisibleItems];
   BOOL had = [cell hasVerticalScroller];
   Ivar iv = class_getInstanceVariable(object_getClass(self), "_tableView");
@@ -355,13 +350,11 @@ croComboLayout(id self, SEL _cmd, NSComboBoxCell *cell)
 static NSRect
 croFormTitleRect(id self, SEL _cmd, NSRect b)
 {
-  static IMP cellTitle;
+  CRO_PASS(hFormTitleRect, NSRect (*)(id, SEL, NSRect), b);
   NSRect r;
   CGFloat d;
 
-  if (cellTitle == NULL)
-    cellTitle = class_getMethodImplementation([NSCell class], _cmd);
-  r = ((NSRect (*)(id, SEL, NSRect))cellTitle)(self, _cmd, b);
+  r = ((NSRect (*)(id, SEL, NSRect))CroHookStock(&hFormTitleRect))(self, _cmd, b);
   if (!croInsetOn || ![self isBezeled])
     return r;
   d = (NSHeight(b) < 28 ? 8 : 10) - ([[GSTheme theme] sizeForBorderType: NSBezelBorder].width + 3);
@@ -391,6 +384,7 @@ croIsTextPush(NSButtonCell *c)
  * the difference. Bordered text-only push buttons only; icons, check
  * boxes and radios keep their own layout. */
 static IMP stockButtonTitle;
+static CroHook hButtonTitle;
 
 /* The label colour of a push button in a coloured style. */
 static NSAttributedString *
@@ -439,6 +433,7 @@ croFamilyLabel(NSButtonCell *c, NSAttributedString *t, NSView *v)
 static NSRect
 croButtonTitle(id self, SEL _cmd, NSAttributedString *t, NSRect f, NSView *v)
 {
+  CRO_PASS(hButtonTitle, NSRect (*)(id, SEL, NSAttributedString *, NSRect, NSView *), t, f, v);
   NSButtonCell *c = self;
   NSFont *font;
   NSRect b;
@@ -514,6 +509,7 @@ croButtonTitle(id self, SEL _cmd, NSAttributedString *t, NSRect f, NSView *v)
  * colour instead. The tinted copy is made once per image, colour and
  * representation, straight from the pixels (no offscreen window). */
 static IMP stockButtonImage;
+static CroHook hButtonImage;
 static NSMapTable *croTintedIcons;   /* image (weak) -> colour key -> image */
 
 static BOOL
@@ -660,6 +656,7 @@ croInactiveCheckImage(NSImage *img)
 static void
 croButtonImage(id self, SEL _cmd, NSImage *img, NSRect f, NSView *v)
 {
+  CRO_PASS_VOID(hButtonImage, void (*)(id, SEL, NSImage *, NSRect, NSView *), img, f, v);
   NSButtonCell *c = self;
 
   if ([c state] == NSOnState && CromaticaViewInInactiveWindow(v))
@@ -698,10 +695,12 @@ croButtonImage(id self, SEL _cmd, NSImage *img, NSRect f, NSView *v)
 }
 
 static IMP stockButtonCellSize;
+static CroHook hButtonCellSize;
 
 static NSSize
 croButtonCellSize(id self, SEL _cmd)
 {
+  CRO_PASS(hButtonCellSize, NSSize (*)(id, SEL));
   NSSize s = ((NSSize (*)(id, SEL))stockButtonCellSize)(self, _cmd);
   CGFloat H = 34, adv;
 
@@ -720,10 +719,12 @@ croButtonCellSize(id self, SEL _cmd)
  * from the header tool zone (found by the Observatory demo, 2026-12-22).
  * Put such a view back, up to 40 pt, and size the item round it. */
 static IMP stockToolbarBackLayout;
+static CroHook hToolbarBackLayout;
 
 static void
 croToolbarBackLayout(id self, SEL _cmd)
 {
+  CRO_PASS_VOID(hToolbarBackLayout, void (*)(id, SEL));
   NSToolbarItem *it;
   NSView *view;
   NSSize s;
@@ -746,73 +747,62 @@ croToolbarBackLayout(id self, SEL _cmd)
                                     floor((h - NSHeight([view frame])) / 2))];
 }
 
+/* Chain-safe hooks (CromaticaHook.h). Each class has its own method
+   except titleRectForBounds:, which NSTextFieldCell and NSFormCell inherit
+   from NSCell: ours is added to them and calls the superclass's method as
+   it is at each call. NSTokenFieldCell inherits drawInteriorWithFrame:
+   and adding its own copy doesn't take under this runtime, so
+   NSTextFieldCell's is hooked and passes every other cell through. */
+static CroHook hTokenInterior = { "NSTextFieldCell", "drawInteriorWithFrame:inView:",
+                                  (IMP)croTokenDrawInterior, &stockTokenDrawInterior, YES };
+static CroHook hSearchBtn = { "NSSearchFieldCell", "searchButtonRectForBounds:", (IMP)croSearchButtonRect,
+                              &stockSearchBtn };
+static CroHook hCancelBtn = { "NSSearchFieldCell", "cancelButtonRectForBounds:", (IMP)croCancelButtonRect,
+                              &stockCancelBtn };
+static CroHook hSearchText = { "NSSearchFieldCell", "searchTextRectForBounds:", (IMP)croSearchTextRect,
+                               &stockSearchText };
+static CroHook hSearchDraw = { "NSSearchFieldCell", "drawWithFrame:inView:", (IMP)croSearchDraw, &stockSearchDraw };
+static CroHook hTitleRect = { "NSTextFieldCell", "titleRectForBounds:", (IMP)croTitleRect, &stockTitleRect, YES };
+static CroHook hFormTitleRect = { "NSFormCell", "titleRectForBounds:", (IMP)croFormTitleRect,
+                                  &stockFormTitleRect, YES };
+static CroHook hButtonTitle = { "NSButtonCell", "drawTitle:withFrame:inView:", (IMP)croButtonTitle,
+                                &stockButtonTitle };
+static CroHook hButtonCellSize = { "NSButtonCell", "cellSize", (IMP)croButtonCellSize, &stockButtonCellSize };
+static CroHook hButtonImage = { "NSButtonCell", "drawImage:withFrame:inView:", (IMP)croButtonImage,
+                                &stockButtonImage };
+static CroHook hComboLayout = { "GSComboWindow", "layoutWithComboBoxCell:", (IMP)croComboLayout,
+                                &stockComboLayout };
+static CroHook hFieldBackground = { "NSTextFieldCell", "_drawBackgroundWithFrame:inView:",
+                                    (IMP)croFieldBackground, &stockFieldBackground };
+/* every text field (search fields and combo boxes included): the field
+   editor covers only the text, so the CMP-13 focus border round the whole
+   field went stale when focus moved by a click */
+static CroHook hSearchBecome = { "NSTextField", "becomeFirstResponder", (IMP)croSearchBecome, &inhSearchBecome };
+static CroHook hSearchEnd = { "NSTextField", "textDidEndEditing:", (IMP)croSearchEnd, &inhSearchEnd };
+static CroHook hToolbarBackLayout = { "GSToolbarBackView", "layout", (IMP)croToolbarBackLayout,
+                                      &stockToolbarBackLayout };
+static CroHook *croTokenHooks[] = {
+  &hTokenInterior, &hSearchBtn, &hCancelBtn, &hSearchText, &hSearchDraw, &hTitleRect, &hFormTitleRect,
+  &hButtonTitle, &hButtonCellSize, &hButtonImage, &hComboLayout, &hFieldBackground, &hSearchBecome,
+  &hSearchEnd, &hToolbarBackLayout };
+
 void
 CromaticaTokenActivate(void)
 {
-  /* NSTokenFieldCell inherits the method; adding its own copy doesn't
-     take under this runtime, so NSTextFieldCell's is swapped and the new
-     one passes every other cell straight through. */
-  Method m = class_getInstanceMethod([NSTextFieldCell class], @selector(drawInteriorWithFrame:inView:));
+  size_t i;
 
-  if (stockTokenDrawInterior != NULL || m == NULL)
-    return;
-  if (class_addMethod([NSTextFieldCell class], @selector(drawInteriorWithFrame:inView:),
-                      method_getImplementation(m), method_getTypeEncoding(m)))
-    m = class_getInstanceMethod([NSTextFieldCell class], @selector(drawInteriorWithFrame:inView:));
-  stockTokenDrawInterior = method_setImplementation(m, (IMP)croTokenDrawInterior);
-
-  croSwap([NSSearchFieldCell class], @selector(searchButtonRectForBounds:), (IMP)croSearchButtonRect, &stockSearchBtn);
-  croSwap([NSSearchFieldCell class], @selector(cancelButtonRectForBounds:), (IMP)croCancelButtonRect, &stockCancelBtn);
-  croSwap([NSSearchFieldCell class], @selector(searchTextRectForBounds:), (IMP)croSearchTextRect, &stockSearchText);
-  croSwap([NSSearchFieldCell class], @selector(drawWithFrame:inView:), (IMP)croSearchDraw, &stockSearchDraw);
-  class_addMethod([NSTextFieldCell class], @selector(titleRectForBounds:), (IMP)croTitleRect,
-                  method_getTypeEncoding(class_getInstanceMethod([NSCell class], @selector(titleRectForBounds:))));
-  class_addMethod([NSFormCell class], @selector(titleRectForBounds:), (IMP)croFormTitleRect,
-                  method_getTypeEncoding(class_getInstanceMethod([NSCell class], @selector(titleRectForBounds:))));
+  for (i = 0; i < sizeof croTokenHooks / sizeof croTokenHooks[0]; i++)
+    CroHookSet(croTokenHooks[i], YES);
   croInsetOn = YES;
-  croSwap([NSButtonCell class], @selector(drawTitle:withFrame:inView:), (IMP)croButtonTitle, &stockButtonTitle);
-  croSwap([NSButtonCell class], @selector(cellSize), (IMP)croButtonCellSize, &stockButtonCellSize);
-  croSwap([NSButtonCell class], @selector(drawImage:withFrame:inView:), (IMP)croButtonImage, &stockButtonImage);
-  if (NSClassFromString(@"GSComboWindow") != Nil)
-    croSwap(NSClassFromString(@"GSComboWindow"), NSSelectorFromString(@"layoutWithComboBoxCell:"),
-            (IMP)croComboLayout, &stockComboLayout);
-  croSwap([NSTextFieldCell class], NSSelectorFromString(@"_drawBackgroundWithFrame:inView:"),
-          (IMP)croFieldBackground, &stockFieldBackground);
-  /* every text field (search fields and combo boxes included): the
-     field editor covers only the text, so the CMP-13 focus border round
-     the whole field went stale when focus moved by a click */
-  croSwap([NSTextField class], @selector(becomeFirstResponder), (IMP)croSearchBecome, &inhSearchBecome);
-  croSwap([NSTextField class], @selector(textDidEndEditing:), (IMP)croSearchEnd, &inhSearchEnd);
-  if (NSClassFromString(@"GSToolbarBackView") != Nil)
-    croSwap(NSClassFromString(@"GSToolbarBackView"), @selector(layout), (IMP)croToolbarBackLayout,
-            &stockToolbarBackLayout);
 }
 
 void
 CromaticaTokenDeactivate(void)
 {
-  if (stockTokenDrawInterior != NULL)
-    {
-      method_setImplementation(class_getInstanceMethod([NSTextFieldCell class],
-                                                       @selector(drawInteriorWithFrame:inView:)),
-                               stockTokenDrawInterior);
-      stockTokenDrawInterior = NULL;
-    }
-  croRestore([NSSearchFieldCell class], @selector(searchButtonRectForBounds:), &stockSearchBtn);
-  croRestore([NSSearchFieldCell class], @selector(cancelButtonRectForBounds:), &stockCancelBtn);
-  croRestore([NSSearchFieldCell class], @selector(searchTextRectForBounds:), &stockSearchText);
-  croRestore([NSSearchFieldCell class], @selector(drawWithFrame:inView:), &stockSearchDraw);
-  croRestore([NSTextField class], @selector(becomeFirstResponder), &inhSearchBecome);
-  croRestore([NSTextField class], @selector(textDidEndEditing:), &inhSearchEnd);
-  croRestore([NSTextFieldCell class], NSSelectorFromString(@"_drawBackgroundWithFrame:inView:"), &stockFieldBackground);
+  size_t i;
+
   croInsetOn = NO;
-  croRestore([NSButtonCell class], @selector(drawTitle:withFrame:inView:), &stockButtonTitle);
-  croRestore([NSButtonCell class], @selector(cellSize), &stockButtonCellSize);
-  croRestore([NSButtonCell class], @selector(drawImage:withFrame:inView:), &stockButtonImage);
+  for (i = 0; i < sizeof croTokenHooks / sizeof croTokenHooks[0]; i++)
+    CroHookSet(croTokenHooks[i], NO);
   [croTintedIcons removeAllObjects];
-  if (NSClassFromString(@"GSToolbarBackView") != Nil)
-    croRestore(NSClassFromString(@"GSToolbarBackView"), @selector(layout), &stockToolbarBackLayout);
-  if (NSClassFromString(@"GSComboWindow") != Nil)
-    croRestore(NSClassFromString(@"GSComboWindow"), NSSelectorFromString(@"layoutWithComboBoxCell:"),
-               &stockComboLayout);
 }

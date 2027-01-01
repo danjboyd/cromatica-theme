@@ -26,8 +26,20 @@
  *   reinstall: with the theme on, another part puts back exactly what ours
  *     replaced; off leaves it, and on puts ours on top again, one trip
  *     per call.
- * Each pilot hook's class has its own method (checked by "own"): none is
- * inherited; the three added to NSPathControl are NSControl's/NSResponder's.
+ * Stage 2, CromaticaToken (fields, search fields, buttons):
+ *   own: every replaced method of every stage so far is the class's own
+ *     (class_copyMethodList); every added one is ours and the class's own
+ *     now, and differs from the superclass's;
+ *   differs: each replaced method is another method under Cromatica than
+ *     under GNUstep (so a skipped hook can't pass as ours);
+ *   token-after: a wrapper over each Token hook stays on off, and once
+ *     it's gone off puts back the original;
+ *   token-pass: -[NSButtonCell cellSize] under a counting base: one trip
+ *     on, one trip through a wrapper when off, NSSize kept; NSFormCell's
+ *     added -titleRectForBounds: reaches a wrapper put on NSCell's after
+ *     activation once when off, NSRect kept.
+ * Classes a GNUstep build lacks (GSComboWindow, GSToolbarBackView) are
+ * reported as skipped.
  * Run with -GSTheme <Cromatica.theme>. Exit 0 on pass, 1 on fail, 2 if the
  * setup is wrong. */
 #import <AppKit/AppKit.h>
@@ -52,6 +64,61 @@ meth(const char *c, const char *s)
 }
 
 static IMP imp(const char *c, const char *s) { Method m = meth(c, s); return m ? method_getImplementation(m) : NULL; }
+
+static BOOL
+owns(const char *c, const char *s)
+{
+  unsigned n = 0, i;
+  Method *l = class_copyMethodList(objc_getClass(c), &n);
+  SEL want = sel_registerName(s);
+  BOOL found = NO;
+
+  for (i = 0; i < n && !found; i++)
+    found = sel_isEqual(method_getName(l[i]), want);
+  free(l);
+  return found;
+}
+
+/* every hook so far: class, selector, added (the class only inherits it) */
+static const struct { const char *cls, *sel; BOOL added; } hooks[] = {
+  { "NSWindow", "sendEvent:", NO },
+  { "NSPopUpButtonCell", "trackMouse:inRect:ofView:untilMouseUp:", NO },
+  { "GSToolbarView", "drawRect:", NO },
+  { "GSToolbarView", "isOpaque", NO },
+  { "NSPathCell", "drawInteriorWithFrame:inView:", NO },
+  { "NSPathCell", "rectOfPathComponentCell:withFrame:inView:", NO },
+  { "NSPathCell", "pathComponentCellAtPoint:withFrame:inView:", NO },
+  { "NSPathControl", "mouseDown:", NO },
+  { "NSPathControl", "mouseEntered:", NO },
+  { "NSPathControl", "mouseExited:", NO },
+  { "NSPathControl", "keyDown:", YES },
+  { "NSPathControl", "becomeFirstResponder", YES },
+  { "NSPathControl", "resignFirstResponder", YES },
+  /* stage 2: CromaticaToken */
+  { "NSTextFieldCell", "drawInteriorWithFrame:inView:", NO },
+  { "NSSearchFieldCell", "searchButtonRectForBounds:", NO },
+  { "NSSearchFieldCell", "cancelButtonRectForBounds:", NO },
+  { "NSSearchFieldCell", "searchTextRectForBounds:", NO },
+  { "NSSearchFieldCell", "drawWithFrame:inView:", NO },
+  { "NSTextFieldCell", "titleRectForBounds:", YES },
+  { "NSFormCell", "titleRectForBounds:", YES },
+  { "NSButtonCell", "drawTitle:withFrame:inView:", NO },
+  { "NSButtonCell", "cellSize", NO },
+  { "NSButtonCell", "drawImage:withFrame:inView:", NO },
+  { "GSComboWindow", "layoutWithComboBoxCell:", NO },
+  { "NSTextFieldCell", "_drawBackgroundWithFrame:inView:", NO },
+  { "NSTextField", "becomeFirstResponder", NO },
+  { "NSTextField", "textDidEndEditing:", NO },
+  { "GSToolbarBackView", "layout", NO },
+};
+#define NHOOKS (sizeof hooks / sizeof hooks[0])
+#define TOKEN0 13   /* first stage-2 row */
+
+static IMP origSize, wPrevSize, wPrevTitle;
+static int nSize, wSize, wTitle;
+static NSSize baseSize(id self, SEL _cmd) { nSize++; (void)origSize; return NSMakeSize(11, 22); }
+static NSSize wrapSize(id self, SEL _cmd) { wSize++; return ((NSSize (*)(id, SEL))wPrevSize)(self, _cmd); }
+static NSRect wrapTitle(id self, SEL _cmd, NSRect b) { wTitle++; return ((NSRect (*)(id, SEL, NSRect))wPrevTitle)(self, _cmd, b); }
 
 /* the pilot */
 static const char *pilot[][2] = {
@@ -304,6 +371,94 @@ main(void)
             [NSString stringWithFormat: @"reinstall: on puts ours back on top, one trip per call (%d)", nOpaque]);
       use(plain);
       check(imp("GSToolbarView", "isOpaque") == base[3], @"reinstall: and off takes it off again");
+
+      /* own, differs: every hook so far (theme is GNUstep here) */
+      {
+        IMP offImp[NHOOKS], t2base[NHOOKS], t2wrap[NHOOKS];
+        int own = 0, diff = 0, skip = 0, n = 0;
+
+        for (i = 0; i < NHOOKS; i++)
+          offImp[i] = objc_getClass(hooks[i].cls) ? imp(hooks[i].cls, hooks[i].sel) : NULL;
+        use(cro);
+        for (i = 0; i < NHOOKS; i++)
+          {
+            Class c = objc_getClass(hooks[i].cls);
+            IMP on, sup;
+
+            if (c == Nil)
+              {
+                printf("     skipped, no class: %s\n", hooks[i].cls);
+                skip++;
+                continue;
+              }
+            n++;
+            on = imp(hooks[i].cls, hooks[i].sel);
+            sup = class_getMethodImplementation(class_getSuperclass(c), sel_registerName(hooks[i].sel));
+            if (!owns(hooks[i].cls, hooks[i].sel) || (hooks[i].added && on == sup))
+              {
+                own++;
+                printf("     not own%s: %s %s\n", hooks[i].added ? " (added)" : "", hooks[i].cls, hooks[i].sel);
+              }
+            if (!hooks[i].added && on == offImp[i])
+              {
+                diff++;
+                printf("     same under both themes: %s %s\n", hooks[i].cls, hooks[i].sel);
+              }
+          }
+        check(own == 0, [NSString stringWithFormat: @"own: each of %d hooked methods is the class's own (%d skipped)", n, skip]);
+        check(diff == 0, @"differs: each replaced method is another under Cromatica than under GNUstep");
+
+        /* token-after: wrappers over every Token hook survive off */
+        for (i = TOKEN0; i < NHOOKS; i++)
+          t2wrap[i] = objc_getClass(hooks[i].cls) ? method_setImplementation(meth(hooks[i].cls, hooks[i].sel), (IMP)wrapAny) : NULL;
+        use(plain);
+        fails0 = 0;
+        for (i = TOKEN0; i < NHOOKS; i++)
+          if (t2wrap[i] && imp(hooks[i].cls, hooks[i].sel) != (IMP)wrapAny)
+            {
+              fails0++;
+              printf("     wrapper undone: %s %s\n", hooks[i].cls, hooks[i].sel);
+            }
+        check(fails0 == 0, @"token-after: off leaves a wrapper over each Token hook in place");
+        for (i = TOKEN0; i < NHOOKS; i++)
+          if (t2wrap[i])
+            method_setImplementation(meth(hooks[i].cls, hooks[i].sel), t2wrap[i]);
+        use(cro);
+        use(plain);
+        fails0 = 0;
+        for (i = TOKEN0; i < NHOOKS; i++)
+          if (t2wrap[i] && !hooks[i].added && imp(hooks[i].cls, hooks[i].sel) != offImp[i])
+            fails0++;
+        check(fails0 == 0, @"token-after: once the wrappers are gone, off puts back each original");
+        (void)t2base;
+
+        /* token-pass: cellSize (NSSize) and NSFormCell's added titleRectForBounds: (NSRect) */
+        {
+          NSButtonCell *bc = [[NSButtonCell alloc] initTextCell: @"x"];
+          NSFormCell *fc = [[NSFormCell alloc] initTextCell: @"x"];
+          Method sm = meth("NSCell", "titleRectForBounds:");
+          NSSize sz;
+
+          origSize = method_setImplementation(meth("NSButtonCell", "cellSize"), (IMP)baseSize);
+          use(cro);
+          nSize = 0;
+          sz = [bc cellSize];
+          check(nSize == 1, [NSString stringWithFormat: @"token-pass: on, cellSize reaches the original once (%d)", nSize]);
+          wPrevSize = method_setImplementation(meth("NSButtonCell", "cellSize"), (IMP)wrapSize);
+          wPrevTitle = method_setImplementation(sm, (IMP)wrapTitle);
+          use(plain);
+          nSize = wSize = wTitle = 0;
+          sz = [bc cellSize];
+          r = [fc titleRectForBounds: NSMakeRect(0, 0, 120, 22)];
+          check(wSize == 1 && nSize == 1 && NSEqualSizes(sz, NSMakeSize(11, 22)) && wTitle == 1
+                && NSEqualRects(r, ((NSRect (*)(id, SEL, NSRect))wPrevTitle)(fc, @selector(titleRectForBounds:), NSMakeRect(0, 0, 120, 22))),
+                [NSString stringWithFormat: @"token-pass: off, wrapper -> ours -> original once, results kept "
+                          @"(cellSize %d/%d -> %@, NSCell title wrapper %d)", wSize, nSize, NSStringFromSize(sz), wTitle]);
+          method_setImplementation(sm, wPrevTitle);
+          method_setImplementation(meth("NSButtonCell", "cellSize"), wPrevSize);
+          method_setImplementation(meth("NSButtonCell", "cellSize"), origSize);
+        }
+      }
       return bad;
     }
 }
