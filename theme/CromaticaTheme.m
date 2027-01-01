@@ -1029,7 +1029,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
 
 + (NSString *) cromaticaVersion
 {
-  return @"0.1.5";
+  return @"0.1.6";
 }
 
 - (id) initWithBundle: (NSBundle *)bundle
@@ -3063,7 +3063,8 @@ croCtxViewPoint(NSView *v, NSPoint screen)
   NSPoint start = croCtxScreenPoint(theEvent);
   NSUInteger openMask = NSRightMouseUpMask | NSLeftMouseUpMask
     | NSRightMouseDraggedMask | NSLeftMouseDraggedMask
-    | NSLeftMouseDownMask | NSRightMouseDownMask | NSKeyDownMask | NSAppKitDefinedMask;
+    | NSLeftMouseDownMask | NSRightMouseDownMask | NSKeyDownMask | NSAppKitDefinedMask
+    | NSMouseMovedMask;
   NSEvent *e;
   NSInteger chosen = -1;
   BOOL hadMoved;
@@ -3075,6 +3076,10 @@ croCtxViewPoint(NSView *v, NSPoint screen)
   mw = [mv window];
   [CromaticaMotion fadeInWindow: mw duration: 100];
 
+  hadMoved = [mw acceptsMouseMovedEvents];
+  [mw setAcceptsMouseMovedEvents: YES];
+
+  NS_DURING
   /* the opening press: a drag hands over, a release leaves it open */
   while (YES)
     {
@@ -3094,11 +3099,18 @@ croCtxViewPoint(NSView *v, NSPoint screen)
           if (fabs(p.x - start.x) + fabs(p.y - start.y) < 4)
             continue;
           [NSApp postEvent: e atStart: YES];
+          [mw setAcceptsMouseMovedEvents: hadMoved];
           [mv mouseDown: theEvent];
           if ([menu isTransient])
             [menu closeTransient];
-          return;
+          NS_VOIDRETURN;
         }
+      /* a pointer moving with no button down: the release came before the
+         menu did (a web view takes a while to build one). An older move is
+         from before the press. A pointer that stays still keeps this waiting,
+         which does no harm: there's no row to light. */
+      if ([e type] == NSMouseMoved && [e timestamp] < [theEvent timestamp])
+        continue;
       /* a press or a key with no release first: the release went
          missing, so the menu is open and this is the next action */
       [NSApp postEvent: e atStart: YES];
@@ -3106,10 +3118,7 @@ croCtxViewPoint(NSView *v, NSPoint screen)
     }
 
   /* open: wait for the next press or key; the pointer moves the highlight */
-  hadMoved = [mw acceptsMouseMovedEvents];
   ref = [mv convertPoint: [mw mouseLocationOutsideOfEventStream] fromView: nil];
-  [mw setAcceptsMouseMovedEvents: YES];
-  NS_DURING
   while ([menu isTransient] && [mw isVisible])
     {
       e = [NSApp nextEventMatchingMask: NSLeftMouseDownMask | NSRightMouseDownMask
@@ -3516,6 +3525,93 @@ static BOOL croTableSelectionInactive = NO;
   NSRectFill(NSMakeRect(NSMinX(cellFrame) + 6, floor(NSMidY(cellFrame)), NSWidth(cellFrame) - 12, 1));
 }
 
+/* A box's own background-color, as Trellis keeps it (TRNode.style
+ * otherDeclarations, public from 0.14): "#rgb", "#rrggbb", "#rrggbbaa",
+ * "rgb(r, g, b)" or "rgba(r, g, b, a)". nil for anything else (a name, an
+ * unresolved var(), a system colour): the caller then leaves it to Trellis. */
+static NSColor *
+croBoxBackground(NSView *view)
+{
+  id node, style;
+  NSDictionary *d;
+  NSString *s;
+  unsigned v = 0;
+  float c[4] = { 0, 0, 0, 1 };
+
+  if (![view respondsToSelector: @selector(node)] || (node = [view performSelector: @selector(node)]) == nil
+      || ![node respondsToSelector: @selector(style)] || (style = [node performSelector: @selector(style)]) == nil
+      || ![style respondsToSelector: @selector(otherDeclarations)])
+    return nil;
+  d = [style performSelector: @selector(otherDeclarations)];
+  s = [[d objectForKey: @"background-color"] stringByTrimmingCharactersInSet:
+         [NSCharacterSet whitespaceCharacterSet]];
+  if ([s hasPrefix: @"#"])
+    {
+      NSString *h = [s substringFromIndex: 1];
+      NSScanner *sc = [NSScanner scannerWithString: h];
+
+      if (![sc scanHexInt: &v] || ![sc isAtEnd])
+        return nil;
+      if ([h length] == 3)
+        {
+          c[0] = ((v >> 8) & 0xF) / 15.0; c[1] = ((v >> 4) & 0xF) / 15.0; c[2] = (v & 0xF) / 15.0;
+        }
+      else if ([h length] == 6 || [h length] == 8)
+        {
+          if ([h length] == 8)
+            {
+              c[3] = (v & 0xFF) / 255.0;
+              v >>= 8;
+            }
+          c[0] = ((v >> 16) & 0xFF) / 255.0; c[1] = ((v >> 8) & 0xFF) / 255.0; c[2] = (v & 0xFF) / 255.0;
+        }
+      else
+        return nil;
+    }
+  else if ([s hasPrefix: @"rgb("] || [s hasPrefix: @"rgba("])
+    {
+      NSScanner *sc = [NSScanner scannerWithString: s];
+      int i, n = [s hasPrefix: @"rgba("] ? 4 : 3;
+
+      [sc scanUpToString: @"(" intoString: NULL];
+      [sc scanString: @"(" intoString: NULL];
+      for (i = 0; i < n; i++)
+        {
+          if (![sc scanFloat: &c[i]])
+            return nil;
+          if (i < 3)
+            c[i] /= 255.0;
+          [sc scanString: @"," intoString: NULL];
+        }
+      if (![sc scanString: @")" intoString: NULL])
+        return nil;
+    }
+  else
+    return nil;
+  return [NSColor colorWithCalibratedRed: c[0] green: c[1] blue: c[2] alpha: c[3]];
+}
+
+/* SUR-02 for a colour that is none of Cromatica's families (an app's own,
+ * such as an agent's colour): the same material, a lighter top, a deeper
+ * bottom and a 1 pt top light, never a flat fill. */
+static void
+croPaintSatin(NSColor *colour, NSBezierPath *path, NSRect r, BOOL flipped)
+{
+  NSColor *t = [colour colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
+  NSGradient *g = [[NSGradient alloc] initWithStartingColor:
+                     [t blendedColorWithFraction: 0.14 ofColor: [NSColor whiteColor]]
+                                                 endingColor:
+                     [t blendedColorWithFraction: 0.18 ofColor: [NSColor blackColor]]];
+
+  [g drawInBezierPath: path angle: flipped ? 90 : -90];
+  RELEASE(g);
+  [NSGraphicsContext saveGraphicsState];
+  [path addClip];
+  [[[NSColor whiteColor] colorWithAlphaComponent: 0.22] setFill];
+  NSRectFill(NSMakeRect(NSMinX(r), flipped ? NSMinY(r) : NSMaxY(r) - 1, NSWidth(r), 1));
+  [NSGraphicsContext restoreGraphicsState];
+}
+
 /* Trellis surface hook (Trellis 28c3f8d0, "A theme's surface on a box"):
  * `-tr-theme-style: CromaticaPlane-<family>` on any box paints a
  * non-pressable family plane (SUR-02: ramp, top light, bottom shade) in
@@ -3523,8 +3619,11 @@ static BOOL croTableSelectionInactive = NO;
  * `CromaticaPlaneShaped-<family>` paints the same plane in the box's CSS
  * path, for planes whose shape the spec fixes (CMP-32 nav selection:
  * flush left, bottom-right sweep). The family "content" is the LAY-03
- * content family (CromaticaContentFamily). Unknown styles return NO so
- * the rule's background-color applies. */
+ * content family (CromaticaContentFamily). `CromaticaSatinShaped` paints
+ * the box's own background-color as satin in its CSS path, for an app's
+ * colour that is none of the families (AIManager Next's agent name tab,
+ * through the pack's --tr-title-tab-style). Unknown styles, and a colour
+ * that can't be read, return NO so the rule's background-color applies. */
 - (BOOL) drawTrellisSurfaceStyle: (NSString *)style
                           inPath: (NSBezierPath *)path
                            frame: (NSRect)frame
@@ -3537,6 +3636,15 @@ static BOOL croTableSelectionInactive = NO;
   BOOL recessed = NO;
   NSString *family;
 
+  if ([style isEqualToString: @"CromaticaSatinShaped"])
+    {
+      NSColor *c = croBoxBackground(view);
+
+      if (c == nil || path == nil)
+        return NO;
+      croPaintSatin(c, path, frame, [view isFlipped]);
+      return YES;
+    }
   if (shaped)
     family = [style substringFromIndex: [shapedPrefix length]];
   else if ([style hasPrefix: prefix])

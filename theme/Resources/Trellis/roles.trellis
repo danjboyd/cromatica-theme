@@ -3,6 +3,8 @@
 --tr-action-bar-item-padding: 14px;
 --tr-action-bar-seam: 12px;
 --tr-nav-rail-width: 56px;
+--tr-title-tab-radius: 0 4px 32px 0;
+--tr-title-tab-style: CromaticaSatinShaped;
 --tr-tab-selected-fill: transparent;
 --tr-tab-group-gap: 4px;
 --tr-tab-group-radius: 6px;

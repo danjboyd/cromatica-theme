@@ -11,6 +11,13 @@
   --tr-action-bar-item-padding: 14px;
   --tr-action-bar-seam: 12px;
   --tr-nav-rail-width: 56px;
+  /* CMP-33 title-plane shape for an app's own title tab (AIManager Next's
+     agent name), under neutral names so an app's markup names no theme:
+     border-radius: var(--tr-title-tab-radius, 4px);
+     -tr-theme-style: var(--tr-title-tab-style, none). The style paints the
+     box's own background-color as SUR-02 satin; elsewhere it's ignored. */
+  --tr-title-tab-radius: 0 4px 32px 0;
+  --tr-title-tab-style: CromaticaSatinShaped;
   /* Tabs (Trellis 0.14.5; older Trellis ignores these). A plain strip's
      open tab is marked by its line only (mockup 9), with no pressed box;
      a tinted tab keeps its tint. Groups of tabs in a tab area sit 4 px
