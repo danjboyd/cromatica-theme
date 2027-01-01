@@ -171,7 +171,7 @@ Rules: cinnabar is never a default identity colour (APP-02). Ivory is the only n
 |---|---|---|---|
 | TOK-03.ink | Primary text | `#172C30` | All body text, labels on light planes, inactive-plane labels |
 | TOK-03.secondary | Secondary text | ink at 66% (`rgba(23,44,48,.66)`) | Sizes, dates, kind column, counts |
-| TOK-03.tertiary | Hints, placeholders | ink at 50–55% | Placeholder, shortcut column, empty-state hints |
+| TOK-03.tertiary | Hints, placeholders | ink at 50–55%; the placeholder in an enabled, empty text field is raised from 55% only as far as 4.5:1 against the field fill needs (7:1 in high contrast): ink 64% on the white light field, 55% on the dark field (exception recorded 2027-01-01; VER-31 reports the pair) | Placeholder, shortcut column, empty-state hints |
 | TOK-03.disabledText | Disabled text | ink at 36–42% on light; `rgba(255,253,246,.78)` on coloured planes | Disabled labels |
 | TOK-03.onColour | Text on family planes | `#FFFDF6` | Labels on petrol, cinnabar, olive, aubergine, saffron planes |
 | TOK-03.link | Link | petrol face `#195D6C`, underline | Inline actions (e.g. Undo in a status bar) |

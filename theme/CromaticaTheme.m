@@ -1029,7 +1029,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
 
 + (NSString *) cromaticaVersion
 {
-  return @"0.1.7";
+  return @"0.1.8";
 }
 
 - (id) initWithBundle: (NSBundle *)bundle
@@ -1252,6 +1252,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
   CRO_PERF_END("ActPath");
   CRO_PERF_BEGIN("ActAlert");
   CromaticaAlertActivate();
+  CromaticaPlaceholderActivate();
   if (stockScrollerIsOpaque == NULL)
     stockScrollerIsOpaque = method_setImplementation(
       class_getInstanceMethod([NSScroller class], @selector(isOpaque)), (IMP)croScrollerIsOpaque);
@@ -1305,6 +1306,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
   CromaticaWindowDeactivate();
   CromaticaPathDeactivate();
   CromaticaAlertDeactivate();
+  CromaticaPlaceholderDeactivate();
   if (stockScrollerIsOpaque != NULL)
     {
       method_setImplementation(class_getInstanceMethod([NSScroller class], @selector(isOpaque)),
@@ -3951,7 +3953,10 @@ croSegFocusRect(NSSegmentedControl *sc, NSRect r, BOOL fl)
  * makeFirstResponder:) may wrap the same method after us and keep ours as
  * its original, so: the saved original is never cleared, the stock method
  * goes back only while ours is still the one installed, and otherwise ours
- * stays in the chain and only passes the call on while the theme is off. */
+ * stays in the chain and only passes the call on while the theme is off.
+ * If another part later puts back the very original we saved, ours has
+ * left the chain: it is installed again the next time the theme turns on
+ * (aimanager-hub-2's LOW: `installed` went stale and it never was). */
 static char croFocusByMouseKey;
 static BOOL croFocusHooksOn = NO;
 
@@ -3970,6 +3975,8 @@ croWindowHookSet(CroWindowHook *h, BOOL on)
 
   if (m == NULL)
     return;
+  if (h->installed && h->stock != NULL && method_getImplementation(m) == h->stock)
+    h->installed = NO;   /* put back by someone else: ours is out of the chain */
   if (on && !h->installed)
     {
       IMP prev = method_setImplementation(m, h->mine);

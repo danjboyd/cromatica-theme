@@ -104,11 +104,29 @@ TEXT_PAIRS = [  # (label, foreground key, background key, minimum)
 ]
 
 
+def placeholder(colors, need):
+    """The field hint as CromaticaPlaceholder.m draws it: ink from 55% up
+    in 1% steps until `need` over the field, unless the stock placeholder
+    colour (disabledControlTextColor) already has more."""
+    ink, field = colors["croInk"][:7], colors["croField"]
+    a = 0.55
+    while a < 1.0 and ratio("%s%02X" % (ink, round(a * 255)), field) < need:
+        a += 0.01
+    mine = "%s%02X" % (ink, round(min(a, 1.0) * 255))
+    stock = colors.get("disabledControlTextColor")
+    if stock and ratio(stock, field) >= ratio(mine, field):
+        return stock
+    return mine
+
+
 def audit(appearance, colors, states, text_need=4.5):
     """text_need: 4.5 normally, 7 for TOK-13 high contrast (item 3), where
     every miss is a FAIL: the high-contrast sets are generated, not normative."""
     rows, fails, reported, findings = [], [], [], []
-    for label, fg, bg, need in TEXT_PAIRS:
+    # the hint in an empty field: raised above TOK-03.tertiary's 50-55%
+    # where the field needs it (the lead, 2027-01-01, aimanager's 2.35:1)
+    colors = dict(colors, croPlaceholder=placeholder(colors, text_need))
+    for label, fg, bg, need in TEXT_PAIRS + [("placeholder (hint) in a field", "croPlaceholder", "croField", 4.5)]:
         need = text_need if need >= 4.5 else need
         r = ratio(colors[fg], colors[bg])
         ok = r >= need

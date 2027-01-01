@@ -3,7 +3,7 @@ include $(GNUSTEP_MAKEFILES)/common.make
 BUNDLE_NAME = Cromatica
 BUNDLE_EXTENSION = .theme
 Cromatica_PRINCIPAL_CLASS = CromaticaTheme
-Cromatica_OBJC_FILES = CromaticaTheme.m CromaticaPainter.m CromaticaMotion.m CromaticaWindow.m CromaticaPath.m CromaticaAlert.m CromaticaToken.m CromaticaKinds.m CromaticaIdentity.m CromaticaFilePanel.m CromaticaPlaces.m CromaticaWindowWin.m
+Cromatica_OBJC_FILES = CromaticaTheme.m CromaticaPainter.m CromaticaMotion.m CromaticaWindow.m CromaticaPath.m CromaticaAlert.m CromaticaPlaceholder.m CromaticaToken.m CromaticaKinds.m CromaticaIdentity.m CromaticaFilePanel.m CromaticaPlaces.m CromaticaWindowWin.m
 Cromatica_C_FILES = CromaticaPlacesWin.c
 Cromatica_OBJCFLAGS += -Wall $(shell pkg-config --cflags fontconfig)
 Cromatica_BUNDLE_LIBS += $(shell pkg-config --libs fontconfig)

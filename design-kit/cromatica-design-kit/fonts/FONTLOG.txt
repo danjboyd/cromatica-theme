@@ -21,3 +21,11 @@ Changes (2027-01-01):
   bold: "Needs you", "running, 1 queued"); at 200 they are 3 px. Made with
   theme/tools/widen-space.py, which changes only those two advance widths
   and the checksums. Outlines, kerning and all other spacing are unchanged.
+
+Changes (2027-01-01, second):
+- The files' own version is 2.1 (it was 1.0 in the name table, and
+  Alegreya Sans's 2.004 in head.fontRevision): name records 3 (unique ID)
+  and 5 (version string) and head.fontRevision. 2.1 is above 2.004, so
+  where old and new copies are both installed, font matching (fontconfig
+  prefers the higher version) picks these. Made with
+  theme/tools/font-version.py; nothing else changes.

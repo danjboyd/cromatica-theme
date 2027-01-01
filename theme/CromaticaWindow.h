@@ -38,6 +38,10 @@ void CromaticaFilePanelActivate(void);
 void CromaticaFilePanelDeactivate(void);
 void CromaticaAlertActivate(void);
 void CromaticaAlertDeactivate(void);
+void CromaticaPlaceholderActivate(void);
+void CromaticaPlaceholderDeactivate(void);
+BOOL CromaticaPlaceholderInstalled(void);
+NSColor *CromaticaPlaceholderColour(NSColor *fill);
 void CromaticaTokenActivate(void);
 /* APP-01..06: the application's identity family ("petrol", ...) and its
    capitalised colour-name form ("Petrol") */
