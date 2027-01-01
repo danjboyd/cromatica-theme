@@ -346,6 +346,25 @@ def write_tokens(path):
         for k in TR:
             f.write("  %s: %s;\n" % (k, fmt(TR[k])))
 
+# placeholderTextColor (Trellis 0.14.10 reads it for the hint in its own
+# fields, tokens and text areas). The hook's rule (the lead, 2027-01-01):
+# ink from 55% up in 1% steps until `need`, the stock colour where it reads
+# better. Trellis has one colour for every hint, and a <tokens> field is
+# transparent, so its hint sits on the window: the key must reach `need`
+# over both the field fill and the window (plain AppKit fields keep the
+# hook's per-fill colour, which can be a little lighter).
+def placeholder_colour(cols, need):
+    ink = rgba(cols["croInk"])[:7]
+    bgs = [rgba(cols[k])[:7] for k in ("croField", "croWindow")]
+    def worst(c): return min(_contrast_over(c[:7], int((c + "FF")[7:9], 16) / 255, bg) for bg in bgs)
+    a = 0.55
+    while a < 1.0 and worst(ink + "%02X" % round(a * 255)) < need:
+        a += 0.01
+    mine = ink + "%02X" % round(min(a, 1.0) * 255)
+    stock = rgba(cols["disabledControlTextColor"])
+    return stock if worst(stock) >= worst(mine) else mine
+COLORS["placeholderTextColor"] = placeholder_colour(COLORS, 4.5)
+COLORS_DARK["placeholderTextColor"] = placeholder_colour(COLORS_DARK, 4.5)
 write_plist(os.path.join(ROOT, "Resources", "CromaticaColors.plist"), COLORS)
 write_plist(os.path.join(ROOT, "Resources", "CromaticaColors-dark.plist"), COLORS_DARK)
 
@@ -535,6 +554,9 @@ hc_status_text(HC_LIGHT, COLORS, True)
 hc_status_text(HC_DARK, COLORS_DARK, False)
 hc_family_labels(HC_LIGHT, HC_STATES, COLORS)
 hc_family_labels(HC_DARK, HC_STATES_DARK, COLORS_DARK)
+# high contrast (TOK-13): the hint at 7:1 over the field
+HC_LIGHT["placeholderTextColor"] = placeholder_colour(dict(COLORS, **HC_LIGHT), 7.0)
+HC_DARK["placeholderTextColor"] = placeholder_colour(dict(COLORS_DARK, **HC_DARK), 7.0)
 write_plist(os.path.join(ROOT, "Resources", "CromaticaColors-hc.plist"), HC_LIGHT)
 write_plist(os.path.join(ROOT, "Resources", "CromaticaColors-hc-dark.plist"), HC_DARK)
 

@@ -99,6 +99,7 @@
   knobColor = "#F2E6D5";
   labelColor = "#172C30";
   linkColor = "#195D6C";
+  placeholderTextColor = "#172C30AB";
   quaternaryLabelColor = "#172C3066";
   rowBackgroundColor = "#FFFEFB";
   scrollBarColor = "#E4DDCD";

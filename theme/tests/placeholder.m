@@ -12,8 +12,12 @@
  *   disabled: a disabled field's hint keeps disabledControlTextColor;
  *   attributed: an attributed placeholder keeps its own colour;
  *   text: a field with text keeps its text colour;
- *   switch: after switching to the default theme the hook is off and the
- *     hint is disabledControlTextColor again.
+ *   key: the System colour list's placeholderTextColor (read by Trellis
+ *     0.14.10 for its own fields) is the hook's ink, at least as opaque
+ *     (it also covers the window behind a transparent Trellis <tokens>);
+ *   switch: after switching to the default theme the hook is off, the
+ *     hint is disabledControlTextColor again and the key is gone or
+ *     no longer Cromatica's.
  * With CROMATICA_CONTRAST=high the target is 7:1 (TOK-13).
  * Run with -GSTheme <Cromatica.theme> [-CromaticaAppearance dark]. Exit 0
  * on pass, 1 on fail, 2 if the setup is wrong. */
@@ -132,7 +136,7 @@ main(int argc, const char **argv)
       NSView *cv;
       NSTextField *text, *search, *secure, *disabled, *attributed, *filled;
       NSForm *form;
-      NSColor *c, *dis;
+      NSColor *c, *dis, *systemKey = nil;
       CGFloat k, ink55;
       CGFloat need = getenv("CROMATICA_CONTRAST") && !strcmp(getenv("CROMATICA_CONTRAST"), "high") ? 7.0 : 4.5;
       NSString *hint = @"Note for the agent (optional)";
@@ -189,6 +193,17 @@ main(int argc, const char **argv)
 
       k = hintContrast([text cell], &c);
       check(k >= need && k >= ink55 - 0.01, [NSString stringWithFormat: @"text: %.2f:1 (alpha %.2f)", k, [c alphaComponent]]);
+      {
+        NSColor *key = [[NSColorList colorListNamed: @"System"] colorWithKey: @"placeholderTextColor"];
+        NSColor *kr = key ? rgb(key) : nil;
+        BOOL same = kr && fabs([kr redComponent] - [c redComponent]) < 0.003
+          && fabs([kr greenComponent] - [c greenComponent]) < 0.003
+          && fabs([kr blueComponent] - [c blueComponent]) < 0.003
+          && [kr alphaComponent] >= [c alphaComponent] - 0.003;
+        check(same, [NSString stringWithFormat: @"key: System placeholderTextColor (alpha %.2f) is the drawn hint's ink, no lighter (%.2f)",
+                              kr ? [kr alphaComponent] : -1.0, [c alphaComponent]]);
+        systemKey = kr;
+      }
       k = hintContrast([search cell], NULL);
       check(k >= need, [NSString stringWithFormat: @"search: %.2f:1", k]);
       check([[[[secure cell] performSelector: NSSelectorFromString(@"_drawAttributedString")] string] length] == 0
@@ -221,7 +236,9 @@ main(int argc, const char **argv)
       [GSTheme setTheme: [GSTheme loadThemeNamed: @"GNUstep"] ?: [[GSTheme alloc] initWithBundle: nil]];
       hintContrast([text cell], &c);
       check(![[GSTheme theme] isKindOfClass: NSClassFromString(@"CromaticaTheme")]
-            && [c isEqual: rgb([NSColor disabledControlTextColor])],
+            && [c isEqual: rgb([NSColor disabledControlTextColor])]
+            && ({ NSColor *x = [[NSColorList colorListNamed: @"System"] colorWithKey: @"placeholderTextColor"];
+                  x == nil || ![rgb(x) isEqual: systemKey]; }),
             [NSString stringWithFormat: @"switch: after a theme switch the hint is disabledControlTextColor (%s)",
                       [[[GSTheme theme] name] UTF8String]]);
       return bad;

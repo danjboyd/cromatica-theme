@@ -125,8 +125,19 @@ def audit(appearance, colors, states, text_need=4.5):
     rows, fails, reported, findings = [], [], [], []
     # the hint in an empty field: raised above TOK-03.tertiary's 50-55%
     # where the field needs it (the lead, 2027-01-01, aimanager's 2.35:1)
-    colors = dict(colors, croPlaceholder=placeholder(colors, text_need))
-    for label, fg, bg, need in TEXT_PAIRS + [("placeholder (hint) in a field", "croPlaceholder", "croField", 4.5)]:
+    drawn = placeholder(colors, text_need)
+    colors = dict(colors, croPlaceholder=drawn)
+    # placeholderTextColor in the colour list (Trellis 0.14.10's hints): the
+    # hook's ink, never lighter than the hook draws; audited below over the
+    # field and over the window (a Trellis <tokens> field is transparent)
+    key = colors.get("placeholderTextColor")
+    extra = []
+    if key is not None:
+        if key[:7].upper() != drawn[:7].upper() or int((key + "FF")[7:9], 16) < int((drawn + "FF")[7:9], 16):
+            fails.append("placeholderTextColor %s is lighter than, or not, the drawn hint %s" % (key, drawn))
+        extra = [("Trellis hint (placeholderTextColor) in a field", "placeholderTextColor", "croField", 4.5),
+                 ("Trellis hint (placeholderTextColor) on the window", "placeholderTextColor", "croWindow", 4.5)]
+    for label, fg, bg, need in TEXT_PAIRS + [("placeholder (hint) in a field", "croPlaceholder", "croField", 4.5)] + extra:
         need = text_need if need >= 4.5 else need
         r = ratio(colors[fg], colors[bg])
         ok = r >= need
