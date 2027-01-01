@@ -23,6 +23,7 @@ BOOL CromaticaIsOnColourLabel(NSColor *c);   /* TOK-07j, below */
 #import "CromaticaPainter.h"
 #import "CromaticaPerf.h"
 #import "CromaticaMotion.h"
+#import "CromaticaHook.h"
 #import "CromaticaWindow.h"
 #import <GNUstepGUI/GSFontInfo.h>
 #import <objc/message.h>
@@ -1184,6 +1185,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
 
 - (void) activate
 {
+  CromaticaHooksLive = YES;   /* CromaticaHook.h: chained hooks act again */
   NSLog(@"Cromatica %@ activating from %@ (fonts %@)",
         [[self class] cromaticaVersion], [[self bundle] bundlePath],
         fontsRegistered ? @"registered" : @"NOT registered");
@@ -1282,6 +1284,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
 
 - (void) deactivate
 {
+  CromaticaHooksLive = NO;    /* CromaticaHook.h: hooks still chained pass through */
   /* LM-19: drop everything we cached so the next theme starts clean. */
   cromaticaRestore([NSMenuItemCell class], @selector(drawStateImageWithFrame:inView:), &stockMenuStateImage);
   cromaticaRestore([NSMenuItemCell class], @selector(drawKeyEquivalentWithFrame:inView:), &stockMenuKeyEquivalent);

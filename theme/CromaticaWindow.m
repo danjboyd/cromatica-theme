@@ -29,6 +29,7 @@
 #import <GNUstepBase/GNUstep.h>
 #import "CromaticaPainter.h"
 #import "CromaticaWindow.h"
+#import "CromaticaHook.h"
 #import "CromaticaWindowSystem.h"
 #import "CromaticaMotion.h"
 #include <math.h>
@@ -3284,6 +3285,7 @@ CromaticaRunAppMenu(NSView *owner, NSPoint anchor, BOOL keyboard)
 /* ---- F10 anywhere in the window (WIN-02 activation, MNU-01) ---------- */
 
 static IMP stockWindowSendEvent = NULL;
+static CroHook hWinSendEvent;   /* defined with the others below */
 
 /* The key view a Tab lands on first, and the logical responder (the
    field, not its field editor) */
@@ -3381,6 +3383,7 @@ croIdentityFocusKey(NSWindow *w, CromaticaWindowDecorationView *dv, NSEvent *e)
 static void
 croWindowSendEvent(id self, SEL _cmd, NSEvent *e)
 {
+  CRO_PASS_VOID(hWinSendEvent, void (*)(id, SEL, NSEvent *), e);
   if ([e type] == NSKeyDown)
     {
       NSView *frameView = [[(NSWindow *)self contentView] superview];
@@ -3450,6 +3453,7 @@ croWindowSendEvent(id self, SEL _cmd, NSEvent *e)
 /* A toolbar in the header draws no row of its own: the header shows
  * through, so the view can't claim to be opaque either. */
 static IMP stockToolbarDraw = NULL, stockToolbarOpaque = NULL;
+static CroHook hToolbarDraw, hToolbarOpaque;
 
 static BOOL
 croInHeader(NSView *v)
@@ -3462,6 +3466,7 @@ croInHeader(NSView *v)
 static void
 croToolbarDraw(id self, SEL _cmd, NSRect r)
 {
+  CRO_PASS_VOID(hToolbarDraw, void (*)(id, SEL, NSRect), r);
   if (!croInHeader(self))
     ((void (*)(id, SEL, NSRect))stockToolbarDraw)(self, _cmd, r);
 }
@@ -3504,6 +3509,7 @@ croToolbarHitTest(id self, SEL _cmd, NSPoint p)
 static BOOL
 croToolbarOpaque(id self, SEL _cmd)
 {
+  CRO_PASS(hToolbarOpaque, BOOL (*)(id, SEL));
   if (croInHeader(self))
     return NO;
   return ((BOOL (*)(id, SEL))stockToolbarOpaque)(self, _cmd);
@@ -3553,14 +3559,6 @@ croHook(SEL sel, IMP imp, const char *types, IMP *stock, BOOL *added)
 }
 
 static void
-croSwap(Class c, SEL sel, IMP imp, IMP *stock)
-{
-  Method m = class_getInstanceMethod(c, sel);
-  if (m != NULL && *stock == NULL)
-    *stock = method_setImplementation(m, imp);
-}
-
-static void
 croUnswap(Class c, SEL sel, IMP *stock)
 {
   if (*stock != NULL)
@@ -3581,6 +3579,7 @@ croUnswap(Class c, SEL sel, IMP *stock)
  * chooses as usual; a press outside, or Escape, closes it. Pressing and
  * dragging to an item still chooses on release. */
 static IMP stockPopUpTrack = NULL;
+static CroHook hPopUpTrack;
 
 static NSPoint
 croPointInWindow(NSEvent *e, NSWindow *w)
@@ -4005,6 +4004,7 @@ CromaticaRunSleeve(NSPopUpButtonCell *cell, NSRect frame, NSView *view)
 static BOOL
 croPopUpTrack(id self, SEL _cmd, NSEvent *event, NSRect frame, NSView *view, BOOL untilUp)
 {
+  CRO_PASS(hPopUpTrack, BOOL (*)(id, SEL, NSEvent *, NSRect, NSView *, BOOL), event, frame, view, untilUp);
   NSPopUpButtonCell *cell = self;
   NSMenuView *mr;
   NSWindow *mw;
@@ -4271,6 +4271,14 @@ croUnobserveActive(void)
       }
 }
 
+/* Chain-safe hooks (CromaticaHook.h); the rest of this file's hooks
+   move to it in later stages */
+static CroHook hWinSendEvent = { "NSWindow", "sendEvent:", (IMP)croWindowSendEvent, &stockWindowSendEvent };
+static CroHook hPopUpTrack = { "NSPopUpButtonCell", "trackMouse:inRect:ofView:untilMouseUp:",
+                               (IMP)croPopUpTrack, &stockPopUpTrack };
+static CroHook hToolbarDraw = { "GSToolbarView", "drawRect:", (IMP)croToolbarDraw, &stockToolbarDraw };
+static CroHook hToolbarOpaque = { "GSToolbarView", "isOpaque", (IMP)croToolbarOpaque, &stockToolbarOpaque };
+
 void
 CromaticaWindowActivate(void)
 {
@@ -4285,11 +4293,10 @@ CromaticaWindowActivate(void)
   croObserveActive();
   croObserveSheets();
   croMarkMenuPanels();
-  croSwap([NSWindow class], @selector(sendEvent:), (IMP)croWindowSendEvent, &stockWindowSendEvent);
-  croSwap([NSPopUpButtonCell class], @selector(trackMouse:inRect:ofView:untilMouseUp:),
-          (IMP)croPopUpTrack, &stockPopUpTrack);
-  croSwap([GSToolbarView class], @selector(drawRect:), (IMP)croToolbarDraw, &stockToolbarDraw);
-  croSwap([GSToolbarView class], @selector(isOpaque), (IMP)croToolbarOpaque, &stockToolbarOpaque);
+  CroHookSet(&hWinSendEvent, YES);
+  CroHookSet(&hPopUpTrack, YES);
+  CroHookSet(&hToolbarDraw, YES);
+  CroHookSet(&hToolbarOpaque, YES);
   /* GSToolbarView inherits -hitTest:; add its own (swapping would change
      NSView's for every view) */
   if (stockToolbarHitTest == NULL)
@@ -4308,10 +4315,10 @@ CromaticaWindowDeactivate(void)
 {
   croUnobserveActive();
   croUnobserveSheets();
-  croUnswap([NSWindow class], @selector(sendEvent:), &stockWindowSendEvent);
-  croUnswap([NSPopUpButtonCell class], @selector(trackMouse:inRect:ofView:untilMouseUp:), &stockPopUpTrack);
-  croUnswap([GSToolbarView class], @selector(drawRect:), &stockToolbarDraw);
-  croUnswap([GSToolbarView class], @selector(isOpaque), &stockToolbarOpaque);
+  CroHookSet(&hWinSendEvent, NO);
+  CroHookSet(&hPopUpTrack, NO);
+  CroHookSet(&hToolbarDraw, NO);
+  CroHookSet(&hToolbarOpaque, NO);
   /* the added -hitTest: passes straight through when the theme is off */
   croUnswap([NSWindow class], @selector(setGSThemeTitlebarHeaderView:), &stockHeaderView);
   croUnswap([NSWindow class], @selector(headerViewNeedsLayout:), &stockHeaderLayout);

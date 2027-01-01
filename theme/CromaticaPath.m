@@ -28,6 +28,7 @@
 #import <objc/runtime.h>
 #import "CromaticaPainter.h"
 #import "CromaticaPlaces.h"
+#import "CromaticaHook.h"
 
 extern BOOL CromaticaIsHighContrast(void);
 extern CGFloat CromaticaSeamX(CGFloat m, CGFloat H, CGFloat y);
@@ -788,6 +789,7 @@ croPathDraw(NSPathCell *pc, NSRect frame, NSView *v)
 
 static IMP stockPathInterior = NULL, stockPathRect = NULL, stockPathAtPoint = NULL,
            stockPathMouseDown = NULL;
+static CroHook hPathInterior, hPathRect, hPathAtPoint, hPathMouseDown;   /* defined below */
 
 static BOOL
 croPathOwned(NSPathCell *pc)
@@ -798,6 +800,7 @@ croPathOwned(NSPathCell *pc)
 static void
 cromaticaPathInterior(id self, SEL _cmd, NSRect f, NSView *v)
 {
+  CRO_PASS_VOID(hPathInterior, void (*)(id, SEL, NSRect, NSView *), f, v);
   if (!croPathOwned(self))
     {
       ((void (*)(id, SEL, NSRect, NSView *))stockPathInterior)(self, _cmd, f, v);
@@ -809,6 +812,7 @@ cromaticaPathInterior(id self, SEL _cmd, NSRect f, NSView *v)
 static NSRect
 cromaticaPathRect(id self, SEL _cmd, NSPathComponentCell *cell, NSRect f, NSView *v)
 {
+  CRO_PASS(hPathRect, NSRect (*)(id, SEL, id, NSRect, NSView *), cell, f, v);
   CroPathGeom g;
   NSArray *segs;
   NSUInteger i;
@@ -831,6 +835,7 @@ cromaticaPathRect(id self, SEL _cmd, NSPathComponentCell *cell, NSRect f, NSView
 static NSPathComponentCell *
 cromaticaPathAtPoint(id self, SEL _cmd, NSPoint p, NSRect f, NSView *v)
 {
+  CRO_PASS(hPathAtPoint, id (*)(id, SEL, NSPoint, NSRect, NSView *), p, f, v);
   CroPathGeom g;
   NSArray *segs;
   NSUInteger i;
@@ -845,6 +850,7 @@ cromaticaPathAtPoint(id self, SEL _cmd, NSPoint p, NSRect f, NSView *v)
 static void
 cromaticaPathMouseDown(id self, SEL _cmd, NSEvent *event)
 {
+  CRO_PASS_VOID(hPathMouseDown, void (*)(id, SEL, NSEvent *), event);
   NSPathControl *pcv = self;
   NSPathCell *pc = [pcv cell];
   CroPathGeom g;
@@ -904,6 +910,7 @@ cromaticaPathMouseDown(id self, SEL _cmd, NSEvent *event)
 
 static IMP stockPathEntered = NULL, stockPathExited = NULL, stockPathKeyDown = NULL,
            stockPathBecome = NULL, stockPathResign = NULL;
+static CroHook hPathEntered, hPathExited, hPathKeyDown, hPathBecome, hPathResign;
 
 static BOOL
 croPathOurs(NSEvent *e)
@@ -915,6 +922,7 @@ croPathOurs(NSEvent *e)
 static void
 cromaticaPathEntered(id self, SEL _cmd, NSEvent *e)
 {
+  CRO_PASS_VOID(hPathEntered, void (*)(id, SEL, NSEvent *), e);
   if (!croPathOurs(e))
     {
       ((void (*)(id, SEL, NSEvent *))stockPathEntered)(self, _cmd, e);
@@ -930,6 +938,7 @@ cromaticaPathEntered(id self, SEL _cmd, NSEvent *e)
 static void
 cromaticaPathExited(id self, SEL _cmd, NSEvent *e)
 {
+  CRO_PASS_VOID(hPathExited, void (*)(id, SEL, NSEvent *), e);
   if (!croPathOurs(e))
     {
       ((void (*)(id, SEL, NSEvent *))stockPathExited)(self, _cmd, e);
@@ -948,6 +957,7 @@ cromaticaPathExited(id self, SEL _cmd, NSEvent *e)
 static void
 cromaticaPathKeyDown(id self, SEL _cmd, NSEvent *e)
 {
+  CRO_PASS_VOID(hPathKeyDown, void (*)(id, SEL, NSEvent *), e);
   NSPathControl *pcv = self;
   NSPathCell *pc = [pcv cell];
   NSString *ch = [e charactersIgnoringModifiers];
@@ -958,7 +968,7 @@ cromaticaPathKeyDown(id self, SEL _cmd, NSEvent *e)
 
   if (![pc isKindOfClass: [NSPathCell class]] || !croPathOwned(pc) || ![pcv isEnabled])
     {
-      ((void (*)(id, SEL, NSEvent *))stockPathKeyDown)(self, _cmd, e);
+      ((void (*)(id, SEL, NSEvent *))CroHookStock(&hPathKeyDown))(self, _cmd, e);
       return;
     }
   segs = croPathLayout(pc, [pcv bounds], pcv, &g);
@@ -982,7 +992,7 @@ cromaticaPathKeyDown(id self, SEL _cmd, NSEvent *e)
           }
         return;
       default:
-        ((void (*)(id, SEL, NSEvent *))stockPathKeyDown)(self, _cmd, e);
+        ((void (*)(id, SEL, NSEvent *))CroHookStock(&hPathKeyDown))(self, _cmd, e);
         return;
     }
   croPathSetIndex(pcv, &croPathFocusKey, f);
@@ -993,7 +1003,8 @@ cromaticaPathKeyDown(id self, SEL _cmd, NSEvent *e)
 static BOOL
 cromaticaPathBecome(id self, SEL _cmd)
 {
-  BOOL ok = ((BOOL (*)(id, SEL))stockPathBecome)(self, _cmd);
+  CRO_PASS(hPathBecome, BOOL (*)(id, SEL));
+  BOOL ok = ((BOOL (*)(id, SEL))CroHookStock(&hPathBecome))(self, _cmd);
   if (ok)
     {
       croPathSetVisible(self, [[NSApp currentEvent] type] == NSKeyDown);
@@ -1005,7 +1016,8 @@ cromaticaPathBecome(id self, SEL _cmd)
 static BOOL
 cromaticaPathResign(id self, SEL _cmd)
 {
-  BOOL ok = ((BOOL (*)(id, SEL))stockPathResign)(self, _cmd);
+  CRO_PASS(hPathResign, BOOL (*)(id, SEL));
+  BOOL ok = ((BOOL (*)(id, SEL))CroHookStock(&hPathResign))(self, _cmd);
   if (ok)
     [self setNeedsDisplay: YES];
   return ok;
@@ -1013,66 +1025,41 @@ cromaticaPathResign(id self, SEL _cmd)
 
 /* Swap a method NSPathControl inherits: add ours to it and call the
  * superclass's (NSPathControl's own class is the only one touched). */
-static void
-croAdd(Class cls, SEL sel, IMP imp, IMP *stock)
-{
-  Method m = class_getInstanceMethod(cls, sel);
-  IMP sup = class_getMethodImplementation(class_getSuperclass(cls), sel);
-
-  if (m == NULL || *stock != NULL)
-    return;
-  if (class_addMethod(cls, sel, imp, method_getTypeEncoding(m)))
-    *stock = sup;
-  else
-    *stock = method_setImplementation(m, imp);
-}
-
-static void
-croSwap(Class cls, SEL sel, IMP imp, IMP *stock)
-{
-  Method m = class_getInstanceMethod(cls, sel);
-  if (m != NULL && *stock == NULL)
-    *stock = method_setImplementation(m, imp);
-}
-
-static void
-croRestore(Class cls, SEL sel, IMP *stock)
-{
-  if (*stock != NULL)
-    {
-      method_setImplementation(class_getInstanceMethod(cls, sel), *stock);
-      *stock = NULL;
-    }
-}
+/* Chain-safe hooks (CromaticaHook.h). keyDown:, becomeFirstResponder and
+   resignFirstResponder are NSControl's or NSResponder's: NSPathControl gets
+   its own, and those pass to the superclass's as it is at each call. */
+static CroHook hPathInterior = { "NSPathCell", "drawInteriorWithFrame:inView:",
+                                 (IMP)cromaticaPathInterior, &stockPathInterior };
+static CroHook hPathRect = { "NSPathCell", "rectOfPathComponentCell:withFrame:inView:",
+                             (IMP)cromaticaPathRect, &stockPathRect };
+static CroHook hPathAtPoint = { "NSPathCell", "pathComponentCellAtPoint:withFrame:inView:",
+                                (IMP)cromaticaPathAtPoint, &stockPathAtPoint };
+static CroHook hPathMouseDown = { "NSPathControl", "mouseDown:", (IMP)cromaticaPathMouseDown,
+                                  &stockPathMouseDown };
+static CroHook hPathEntered = { "NSPathControl", "mouseEntered:", (IMP)cromaticaPathEntered, &stockPathEntered };
+static CroHook hPathExited = { "NSPathControl", "mouseExited:", (IMP)cromaticaPathExited, &stockPathExited };
+static CroHook hPathKeyDown = { "NSPathControl", "keyDown:", (IMP)cromaticaPathKeyDown, &stockPathKeyDown, YES };
+static CroHook hPathBecome = { "NSPathControl", "becomeFirstResponder", (IMP)cromaticaPathBecome,
+                               &stockPathBecome, YES };
+static CroHook hPathResign = { "NSPathControl", "resignFirstResponder", (IMP)cromaticaPathResign,
+                               &stockPathResign, YES };
+static CroHook *croPathHooks[] = { &hPathInterior, &hPathRect, &hPathAtPoint, &hPathMouseDown,
+                                   &hPathEntered, &hPathExited, &hPathKeyDown, &hPathBecome, &hPathResign };
 
 void
 CromaticaPathActivate(void)
 {
-  croSwap([NSPathCell class], @selector(drawInteriorWithFrame:inView:),
-          (IMP)cromaticaPathInterior, &stockPathInterior);
-  croSwap([NSPathCell class], @selector(rectOfPathComponentCell:withFrame:inView:),
-          (IMP)cromaticaPathRect, &stockPathRect);
-  croSwap([NSPathCell class], @selector(pathComponentCellAtPoint:withFrame:inView:),
-          (IMP)cromaticaPathAtPoint, &stockPathAtPoint);
-  croSwap([NSPathControl class], @selector(mouseDown:),
-          (IMP)cromaticaPathMouseDown, &stockPathMouseDown);
-  croSwap([NSPathControl class], @selector(mouseEntered:), (IMP)cromaticaPathEntered, &stockPathEntered);
-  croSwap([NSPathControl class], @selector(mouseExited:), (IMP)cromaticaPathExited, &stockPathExited);
-  croAdd([NSPathControl class], @selector(keyDown:), (IMP)cromaticaPathKeyDown, &stockPathKeyDown);
-  croAdd([NSPathControl class], @selector(becomeFirstResponder), (IMP)cromaticaPathBecome, &stockPathBecome);
-  croAdd([NSPathControl class], @selector(resignFirstResponder), (IMP)cromaticaPathResign, &stockPathResign);
+  size_t i;
+
+  for (i = 0; i < sizeof croPathHooks / sizeof croPathHooks[0]; i++)
+    CroHookSet(croPathHooks[i], YES);
 }
 
 void
 CromaticaPathDeactivate(void)
 {
-  croRestore([NSPathCell class], @selector(drawInteriorWithFrame:inView:), &stockPathInterior);
-  croRestore([NSPathCell class], @selector(rectOfPathComponentCell:withFrame:inView:), &stockPathRect);
-  croRestore([NSPathCell class], @selector(pathComponentCellAtPoint:withFrame:inView:), &stockPathAtPoint);
-  croRestore([NSPathControl class], @selector(mouseDown:), &stockPathMouseDown);
-  croRestore([NSPathControl class], @selector(mouseEntered:), &stockPathEntered);
-  croRestore([NSPathControl class], @selector(mouseExited:), &stockPathExited);
-  croRestore([NSPathControl class], @selector(keyDown:), &stockPathKeyDown);
-  croRestore([NSPathControl class], @selector(becomeFirstResponder), &stockPathBecome);
-  croRestore([NSPathControl class], @selector(resignFirstResponder), &stockPathResign);
+  size_t i;
+
+  for (i = 0; i < sizeof croPathHooks / sizeof croPathHooks[0]; i++)
+    CroHookSet(croPathHooks[i], NO);
 }
