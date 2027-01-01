@@ -1029,7 +1029,7 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
 
 + (NSString *) cromaticaVersion
 {
-  return @"0.1.6";
+  return @"0.1.7";
 }
 
 - (id) initWithBundle: (NSBundle *)bundle
@@ -3525,12 +3525,12 @@ static BOOL croTableSelectionInactive = NO;
   NSRectFill(NSMakeRect(NSMinX(cellFrame) + 6, floor(NSMidY(cellFrame)), NSWidth(cellFrame) - 12, 1));
 }
 
-/* A CSS colour as a pack or an app writes it: "#rgb", "#rrggbb",
- * "#rrggbbaa", "rgb(r, g, b)", "rgba(r, g, b, a)", or
- * "-tr-system(key[, fallback])", which is read as Trellis reads it: the
- * System colour list's colour for that key (the theme's, so it follows
- * light, dark and high contrast), else the fallback. nil for anything
- * else (a name, an unresolved var()). */
+/* A CSS colour as a pack or an app writes it: "#rgb", "#rgba",
+ * "#rrggbb", "#rrggbbaa", "rgb(r, g, b)", "rgba(r, g, b, a)" (any case;
+ * a as 0-1 or a per cent), or "-tr-system(key[, fallback])", read as
+ * Trellis's TRColorFromCSS reads it: the System colour list's colour for
+ * that key (the theme's, so it follows light, dark and high contrast),
+ * else the fallback. nil for anything else (a name, an unresolved var()). */
 static NSColor *
 croCSSColour(NSString *s)
 {
@@ -3549,8 +3549,6 @@ croCSSColour(NSString *s)
         : [inner substringFromIndex: NSMaxRange(comma)];
       NSColor *col = [key length] ? [[NSColorList colorListNamed: @"System"] colorWithKey: key] : nil;
 
-      if (col == nil && [key length])
-        col = [[[GSTheme theme] colors] colorWithKey: key];
       if (col != nil)
         return col;
       return [fallback length] ? croCSSColour(fallback) : nil;
@@ -3562,8 +3560,13 @@ croCSSColour(NSString *s)
 
       if (![sc scanHexInt: &v] || ![sc isAtEnd])
         return nil;
-      if ([h length] == 3)
+      if ([h length] == 3 || [h length] == 4)
         {
+          if ([h length] == 4)
+            {
+              c[3] = (v & 0xF) / 15.0;
+              v >>= 4;
+            }
           c[0] = ((v >> 8) & 0xF) / 15.0; c[1] = ((v >> 4) & 0xF) / 15.0; c[2] = (v & 0xF) / 15.0;
         }
       else if ([h length] == 6 || [h length] == 8)
@@ -3578,10 +3581,10 @@ croCSSColour(NSString *s)
       else
         return nil;
     }
-  else if ([s hasPrefix: @"rgb("] || [s hasPrefix: @"rgba("])
+  else if ([[s lowercaseString] hasPrefix: @"rgb("] || [[s lowercaseString] hasPrefix: @"rgba("])
     {
       NSScanner *sc = [NSScanner scannerWithString: s];
-      int i, n = [s hasPrefix: @"rgba("] ? 4 : 3;
+      int i, n = [[s lowercaseString] hasPrefix: @"rgba("] ? 4 : 3;
 
       [sc scanUpToString: @"(" intoString: NULL];
       [sc scanString: @"(" intoString: NULL];
@@ -3591,6 +3594,8 @@ croCSSColour(NSString *s)
             return nil;
           if (i < 3)
             c[i] /= 255.0;
+          else if ([sc scanString: @"%" intoString: NULL])
+            c[i] /= 100.0;
           [sc scanString: @"," intoString: NULL];
         }
       if (![sc scanString: @")" intoString: NULL])
@@ -3620,22 +3625,31 @@ croBoxBackground(NSView *view)
 /* SUR-02 for a colour that is none of Cromatica's families (an app's own,
  * such as an agent's colour): the same material, a lighter top, a deeper
  * bottom and a 1 pt top light, never a flat fill. */
-static void
+static BOOL
 croPaintSatin(NSColor *colour, NSBezierPath *path, NSRect r, BOOL flipped)
 {
+  /* NO, and nothing painted, when the colour has no RGB form or is fully
+     clear: Trellis then paints the box as it would without the hook. The
+     colour's own alpha is kept through the ramp and the top light. */
   NSColor *t = [colour colorUsingColorSpaceName: NSCalibratedRGBColorSpace];
-  NSGradient *g = [[NSGradient alloc] initWithStartingColor:
-                     [t blendedColorWithFraction: 0.14 ofColor: [NSColor whiteColor]]
-                                                 endingColor:
-                     [t blendedColorWithFraction: 0.18 ofColor: [NSColor blackColor]]];
+  CGFloat a = t ? [t alphaComponent] : 0;
+  NSGradient *g;
 
+  if (a <= 0)
+    return NO;
+  t = [t colorWithAlphaComponent: 1.0];
+  g = [[NSGradient alloc] initWithStartingColor:
+         [[t blendedColorWithFraction: 0.14 ofColor: [NSColor whiteColor]] colorWithAlphaComponent: a]
+                                    endingColor:
+         [[t blendedColorWithFraction: 0.18 ofColor: [NSColor blackColor]] colorWithAlphaComponent: a]];
   [g drawInBezierPath: path angle: flipped ? 90 : -90];
   RELEASE(g);
   [NSGraphicsContext saveGraphicsState];
   [path addClip];
-  [[[NSColor whiteColor] colorWithAlphaComponent: 0.22] setFill];
+  [[[NSColor whiteColor] colorWithAlphaComponent: 0.22 * a] setFill];
   NSRectFill(NSMakeRect(NSMinX(r), flipped ? NSMinY(r) : NSMaxY(r) - 1, NSWidth(r), 1));
   [NSGraphicsContext restoreGraphicsState];
+  return YES;
 }
 
 /* Trellis surface hook (Trellis 28c3f8d0, "A theme's surface on a box"):
@@ -3668,8 +3682,7 @@ croPaintSatin(NSColor *colour, NSBezierPath *path, NSRect r, BOOL flipped)
 
       if (c == nil || path == nil)
         return NO;
-      croPaintSatin(c, path, frame, [view isFlipped]);
-      return YES;
+      return croPaintSatin(c, path, frame, [view isFlipped]);
     }
   if (shaped)
     family = [style substringFromIndex: [shapedPrefix length]];

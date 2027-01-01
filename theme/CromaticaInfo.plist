@@ -1,10 +1,10 @@
 {
   CFBundleIdentifier = "org.gnustep.themes.cromatica";
-  CFBundleShortVersionString = "0.1.6";
+  CFBundleShortVersionString = "0.1.7";
   NSPrincipalClass = "CromaticaTheme";
   GSThemeAuthors = ("Daniel Boyd");
   GSThemeDetails = "Cromatica: colour is architecture. Original GNUstep visual language (Trellis-forward).";
-  GSThemeVersion = "0.1.6";
+  GSThemeVersion = "0.1.7";
   /* TYP-01/TYP-02: Cromatica Sans; body 16, emphasis Medium (500), never Bold. */
   GSThemeDomain = {
     /* WIN-01a: the theme draws the frame; the backend (adwaita's CSD

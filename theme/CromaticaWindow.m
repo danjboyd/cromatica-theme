@@ -834,6 +834,19 @@ static const CGFloat CroHeaderBarGap = 30;       /* plane edge to a header bar *
   return sum;
 }
 
+/* A Trellis header bar's width by one of its measures, -1 when this
+ * Trellis doesn't have it. */
+static CGFloat
+croHeaderMeasure(NSView *bar, SEL sel)
+{
+  NSSize (*ms)(id, SEL);
+
+  if (![bar respondsToSelector: sel])
+    return -1;
+  ms = (NSSize (*)(id, SEL))[bar methodForSelector: sel];
+  return ms(bar, sel).width;
+}
+
 - (CGFloat) planeWidth
 {
   NSString *title = [self appTitle], *sub = [self subtitle];
@@ -883,12 +896,28 @@ static const CGFloat CroHeaderBarGap = 30;       /* plane edge to a header bar *
      where Trellis has no -compactSize): the title gives way first, down
      to about 90 pt of text, with an ellipsis (aimanager-next, 2026-12-28:
      agent names run to 40 characters, windows down to 420 pt) */
+  /* When even a title at its floor leaves the bar less than its compact
+     width, the bar overflows anyway (Trellis's compact width counts the
+     buttons that then sit under its more button): the title needn't give
+     way for them, so the plane is capped against the bar's minimum instead
+     (aimanager-next, 2027-01-01: at 700 pt compact 524, minimum 252, and
+     "AIManager" was cut to "AIMan..." beside 86 pt of empty bar). Neither
+     measure depends on the bar's width, so a resize can't make it flip. */
   if (_headerBar != nil)
     {
-      SEL sel = [_headerBar respondsToSelector: @selector(compactSize)] ? @selector(compactSize)
-              : [_headerBar respondsToSelector: @selector(minimumSize)] ? @selector(minimumSize) : NULL;
-      NSSize (*ms)(id, SEL) = sel ? (NSSize (*)(id, SEL))[_headerBar methodForSelector: sel] : NULL;
-      CGFloat room = ms ? frameW - 172 - CroHeaderBarGap - ms(_headerBar, sel).width : frameW;
+      CGFloat base = frameW - 172 - CroHeaderBarGap;
+      CGFloat compact = croHeaderMeasure(_headerBar, @selector(compactSize));
+      CGFloat minimum = croHeaderMeasure(_headerBar, @selector(minimumSize));
+      CGFloat room;
+
+      if (compact < 0)
+        compact = minimum;
+      if (compact < 0)
+        room = frameW;
+      else if (base - compact >= CroPlaneMinWHeader || minimum < 0)
+        room = base - compact;
+      else
+        room = base - minimum;
       w = MIN(w, MAX(CroPlaneMinWHeader, floor(room)));
     }
   ASSIGN(_pwTitle, title ?: @"");
