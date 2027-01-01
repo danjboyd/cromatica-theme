@@ -1023,8 +1023,6 @@ cromaticaPathResign(id self, SEL _cmd)
   return ok;
 }
 
-/* Swap a method NSPathControl inherits: add ours to it and call the
- * superclass's (NSPathControl's own class is the only one touched). */
 /* Chain-safe hooks (CromaticaHook.h). keyDown:, becomeFirstResponder and
    resignFirstResponder are NSControl's or NSResponder's: NSPathControl gets
    its own, and those pass to the superclass's as it is at each call. */

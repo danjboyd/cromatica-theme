@@ -16,8 +16,8 @@
  *     placeholder); switching off and on leaves its wrapper in place
  *     (ours stays in its chain), a call goes through the wrapper once,
  *     and the placeholder is still ours under it.
- * (-sendEvent: is also swapped by CromaticaWindow.m's croSwap, which
- * restores its original unconditionally: a known, separate finding.)
+ * (-sendEvent: is also hooked by CromaticaWindow.m, under ours, through
+ * CromaticaHook.h; tests/hook-chain.m covers that one.)
  * Run with -GSTheme <Cromatica.theme>. Exit 0 on pass, 1 on fail, 2 if
  * the setup is wrong. */
 #import <AppKit/AppKit.h>

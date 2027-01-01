@@ -19,7 +19,16 @@
  * (CroHook.addIfInherited), so the superclass and its other subclasses
  * are untouched; the replaced method is then the superclass's, looked up
  * at each call, so a wrapper put on the superclass later is honoured. An
- * added method can't be taken away again: off, it only passes through. */
+ * added method can't be taken away again: off, it only passes through.
+ * Without addIfInherited, a method the class only inherits is refused
+ * (logged, hook skipped): replacing it would change it for every class
+ * under the superclass.
+ * Not covered: a wrapper installed BEFORE activation, taken off while the
+ * theme is on, puts back the method under it, which drops ours out of the
+ * chain. The method is then neither ours nor what ours replaced, which
+ * can't be told from ours being wrapped, so ours counts as installed and
+ * stays out until the app restarts (the old code came back at the next
+ * theme switch). It is logged once, at the next switch off. */
 #ifndef CROMATICA_HOOK_H
 #define CROMATICA_HOOK_H
 
@@ -35,6 +44,8 @@ typedef struct
   BOOL addIfInherited;    /* give cls its own method if it only inherits sel */
   BOOL installed;         /* ours is in the method's chain */
   BOOL added;             /* ours was added to cls */
+  BOOL refused;           /* cls only inherits sel and addIfInherited is NO: skipped */
+  BOOL unsure;            /* logged once: not on top at off */
 } CroHook;
 
 /* YES from the start of -[CromaticaTheme activate] to the start of

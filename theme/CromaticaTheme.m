@@ -1303,8 +1303,8 @@ croScrollerSetEnabled(id self, SEL _cmd, BOOL flag)
   cromaticaRestore([NSLevelIndicatorCell class], @selector(drawInteriorWithFrame:inView:),
                    &stockLevelInterior);
   /* Hooks come off in the reverse order they went on: the focus-visible
-     -sendEvent: wrapper sits over CromaticaWindow's, and the window one
-     puts its saved method back unconditionally, which would drop ours. */
+     -sendEvent: wrapper sits over CromaticaWindow's, so it comes off first
+     and the window one (CromaticaHook.h) then finds itself on top. */
   croFocusVisibleActivate(NO);
   CromaticaWindowDeactivate();
   CromaticaPathDeactivate();

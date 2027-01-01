@@ -47,19 +47,34 @@ CroHookSet(CroHook *h, BOOL on)
     h->installed = NO;   /* another part put back what ours replaced: ours left the chain */
   if (on && !h->installed)
     {
-      if (h->addIfInherited && !h->added && !croOwns(c, s)
-          && class_addMethod(c, s, h->mine, method_getTypeEncoding(m)))
-        {
-          h->added = YES;
-          *h->stock = class_getMethodImplementation(class_getSuperclass(c), s);
-        }
-      else
-        {
-          IMP prev = method_setImplementation(m, h->mine);
+      BOOL own = croOwns(c, s);
 
-          if (prev != h->mine)
-            *h->stock = prev;
+      if (!own && !h->addIfInherited)
+        {
+          /* replacing it would change the superclass's method for every
+             class under it: skip the hook (another GNUstep version) */
+          if (!h->refused)
+            NSLog(@"Cromatica: -[%s %s] is inherited here; hook skipped", h->cls, h->sel);
+          h->refused = YES;
+          return;
         }
+      if (!own && !h->added)
+        {
+          /* the original is set before ours can be reached */
+          *h->stock = class_getMethodImplementation(class_getSuperclass(c), s);
+          h->added = YES;
+          if (class_addMethod(c, s, h->mine, method_getTypeEncoding(m)))
+            {
+              h->installed = YES;
+              return;
+            }
+          h->added = NO;
+        }
+      if (cur != h->mine)
+        *h->stock = cur;   /* saved before ours is installed (another thread may call it) */
+      cur = method_setImplementation(m, h->mine);
+      if (cur != h->mine && cur != *h->stock)
+        *h->stock = cur;   /* changed in between: keep what was really replaced */
       h->installed = YES;
     }
   else if (!on && h->installed && !h->added && cur == h->mine)
@@ -67,6 +82,13 @@ CroHookSet(CroHook *h, BOOL on)
       method_setImplementation(m, *h->stock);
       h->installed = NO;
     }
-  /* off otherwise: another part wrapped ours, or ours was added; it stays
-     in the chain and passes through (CRO_PASS) */
+  else if (!on && h->installed && !h->added && !h->unsure)
+    {
+      /* ours isn't on top: wrapped by another part (it stays in the chain
+         and passes through), or left out of it when a wrapper from before
+         activation was taken off under ours (it can't be told apart; see
+         CromaticaHook.h). Said once. */
+      NSLog(@"Cromatica: -[%s %s] has another method over ours; left in place", h->cls, h->sel);
+      h->unsure = YES;
+    }
 }

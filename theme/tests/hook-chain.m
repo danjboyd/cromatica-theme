@@ -22,7 +22,12 @@
  *     per call, no stacking, no recursion, and the wrapper's method is
  *     never overwritten;
  *   super: a wrapper put on the superclass's -becomeFirstResponder after
- *     activation is called by NSPathControl's added hook while off.
+ *     activation is called by NSPathControl's added hook while off;
+ *   reinstall: with the theme on, another part puts back exactly what ours
+ *     replaced; off leaves it, and on puts ours on top again, one trip
+ *     per call.
+ * Each pilot hook's class has its own method (checked by "own"): none is
+ * inherited; the three added to NSPathControl are NSControl's/NSResponder's.
  * Run with -GSTheme <Cromatica.theme>. Exit 0 on pass, 1 on fail, 2 if the
  * setup is wrong. */
 #import <AppKit/AppKit.h>
@@ -281,6 +286,24 @@ main(void)
         if (imp(pilot[i][0], pilot[i][1]) != base[i])
           fails0++;
       check(fails0 == 0, @"after: once the wrappers are gone, on and off leave the originals again");
+
+      /* reinstall: on, another part puts back exactly what ours replaced,
+         then off and on: ours is on top again, one trip per call */
+      use(cro);
+      method_setImplementation(meth("GSToolbarView", "isOpaque"), base[3]);
+      method_setImplementation(meth("NSPathCell", "rectOfPathComponentCell:withFrame:inView:"), base[5]);
+      use(plain);
+      check(imp("GSToolbarView", "isOpaque") == base[3]
+            && imp("NSPathCell", "rectOfPathComponentCell:withFrame:inView:") == base[5],
+            @"reinstall: off leaves the put-back originals alone");
+      use(cro);
+      nOpaque = 0;
+      b = [tb isOpaque];
+      check(imp("GSToolbarView", "isOpaque") == ours[3]
+            && imp("NSPathCell", "rectOfPathComponentCell:withFrame:inView:") == ours[5] && nOpaque == 1 && b,
+            [NSString stringWithFormat: @"reinstall: on puts ours back on top, one trip per call (%d)", nOpaque]);
+      use(plain);
+      check(imp("GSToolbarView", "isOpaque") == base[3], @"reinstall: and off takes it off again");
       return bad;
     }
 }
