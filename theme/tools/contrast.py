@@ -104,6 +104,12 @@ TEXT_PAIRS = [  # (label, foreground key, background key, minimum)
 ]
 
 
+# surfaces a transparent Trellis <tokens> field's hint can sit on; keep in
+# step with gen-tokens.py's HINT_SURFACES
+HINT_SURFACES = ("croField", "croContent", "croWindow", "croSheet", "croSidebar", "croInspector",
+                 "croHeaderTop", "croHeaderBottom", "croToolbarTop", "croToolbarBottom")
+
+
 def placeholder(colors, need):
     """The field hint as CromaticaPlaceholder.m draws it: ink from 55% up
     in 1% steps until `need` over the field, unless the stock placeholder
@@ -128,16 +134,24 @@ def audit(appearance, colors, states, text_need=4.5):
     drawn = placeholder(colors, text_need)
     colors = dict(colors, croPlaceholder=drawn)
     # placeholderTextColor in the colour list (Trellis 0.14.10's hints): the
-    # hook's ink, never lighter than the hook draws; audited below over the
-    # field and over the window (a Trellis <tokens> field is transparent)
+    # hook's ink, never lighter than the hook draws, and at text_need over
+    # the field and every surface a transparent Trellis <tokens> field can
+    # sit on (gen-tokens.py's HINT_SURFACES). Generated, so a miss is a
+    # FAIL in every appearance, light included, and so is a missing key.
     key = colors.get("placeholderTextColor")
-    extra = []
-    if key is not None:
+    if key is None:
+        fails.append("placeholderTextColor missing")
+    else:
         if key[:7].upper() != drawn[:7].upper() or int((key + "FF")[7:9], 16) < int((drawn + "FF")[7:9], 16):
             fails.append("placeholderTextColor %s is lighter than, or not, the drawn hint %s" % (key, drawn))
-        extra = [("Trellis hint (placeholderTextColor) in a field", "placeholderTextColor", "croField", 4.5),
-                 ("Trellis hint (placeholderTextColor) on the window", "placeholderTextColor", "croWindow", 4.5)]
-    for label, fg, bg, need in TEXT_PAIRS + [("placeholder (hint) in a field", "croPlaceholder", "croField", 4.5)] + extra:
+        for bg in HINT_SURFACES:
+            r = ratio(key, colors[bg])
+            ok = r >= text_need
+            rows.append(("Trellis hint (placeholderTextColor) on %s" % bg, key, colors[bg], r, text_need,
+                         "pass" if ok else "FAIL"))
+            if not ok:
+                fails.append("Trellis hint on %s (%.2f)" % (bg, r))
+    for label, fg, bg, need in TEXT_PAIRS + [("placeholder (hint) in a field", "croPlaceholder", "croField", 4.5)]:
         need = text_need if need >= 4.5 else need
         r = ratio(colors[fg], colors[bg])
         ok = r >= need

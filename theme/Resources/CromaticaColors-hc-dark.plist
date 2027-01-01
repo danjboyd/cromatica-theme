@@ -22,7 +22,7 @@
   errorTextColor = "#FF977C";
   gridColor = "#E9EEEA";
   keyboardFocusIndicatorColor = "#FFFFFF";
-  placeholderTextColor = "#E9EEEAB5";
+  placeholderTextColor = "#E9EEEABF";
   quaternaryLabelColor = "#E9EEEACC";
   secondaryLabelColor = "#E9EEEAF0";
   selectedControlColor = "#0C4752";

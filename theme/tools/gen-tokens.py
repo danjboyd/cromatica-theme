@@ -350,12 +350,15 @@ def write_tokens(path):
 # fields, tokens and text areas). The hook's rule (the lead, 2027-01-01):
 # ink from 55% up in 1% steps until `need`, the stock colour where it reads
 # better. Trellis has one colour for every hint, and a <tokens> field is
-# transparent, so its hint sits on the window: the key must reach `need`
-# over both the field fill and the window (plain AppKit fields keep the
-# hook's per-fill colour, which can be a little lighter).
+# transparent, so its hint sits on whatever surface holds it: the key must
+# reach `need` over the field fill and every surface plane (HINT_SURFACES;
+# contrast.py audits the same list). Plain AppKit fields keep the hook's
+# per-fill colour, which can be a little lighter.
+HINT_SURFACES = ("croField", "croContent", "croWindow", "croSheet", "croSidebar", "croInspector",
+                 "croHeaderTop", "croHeaderBottom", "croToolbarTop", "croToolbarBottom")
 def placeholder_colour(cols, need):
     ink = rgba(cols["croInk"])[:7]
-    bgs = [rgba(cols[k])[:7] for k in ("croField", "croWindow")]
+    bgs = [rgba(cols[k])[:7] for k in HINT_SURFACES]
     def worst(c): return min(_contrast_over(c[:7], int((c + "FF")[7:9], 16) / 255, bg) for bg in bgs)
     a = 0.55
     while a < 1.0 and worst(ink + "%02X" % round(a * 255)) < need:

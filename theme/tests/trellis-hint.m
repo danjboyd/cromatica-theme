@@ -3,7 +3,8 @@
  * Cromatica that key is the hook's colour, so the hint in a Trellis
  * <field>, search field, <tokens> and <textarea> reads at 4.5:1 (7:1 with
  * CROMATICA_CONTRAST=high) against the background really behind it, by
- * the drawn pixels. A disabled field keeps disabledControlTextColor and
+ * the drawn pixels; a <tokens> field is transparent, so it is also tried
+ * on the darkest light plane (croToolbarBottom) and on croSheet. A disabled field keeps disabledControlTextColor and
  * an app's own attributed placeholder keeps its colour. After a switch to
  * the GNUstep theme the hints are disabledControlTextColor again.
  * Older Trellis ignore the key: there the hints stay as they were, which
@@ -120,6 +121,10 @@ main(void)
         @"<field id=\"search\" kind=\"search\" class=\"h\" placeholder=\"MMMMMM\"/>"
         @"<tokens id=\"tokens\" class=\"h\" placeholder=\"MMMMMM\"/>"
         @"<textarea id=\"area\" class=\"h\" placeholder=\"MMMMMM\"/>"
+        @"<column style=\"padding: 4px; background-color: -tr-system(croToolbarBottom)\">"
+        @"<tokens id=\"tokens-bar\" class=\"h\" placeholder=\"MMMMMM\"/></column>"
+        @"<column style=\"padding: 4px; background-color: -tr-system(croSheet)\">"
+        @"<tokens id=\"tokens-sheet\" class=\"h\" placeholder=\"MMMMMM\"/></column>"
         @"<field id=\"off\" class=\"h\" placeholder=\"MMMMMM\"/>"
         @"<field id=\"own\" class=\"h\"/>"
         @"</column>";
@@ -130,7 +135,7 @@ main(void)
           fprintf(stderr, "setup: %s\n", [[err localizedDescription] UTF8String]);
           return 2;
         }
-      win = [[NSWindow alloc] initWithContentRect: NSMakeRect(50, 50, 480, 520) styleMask: NSTitledWindowMask
+      win = [[NSWindow alloc] initWithContentRect: NSMakeRect(50, 50, 480, 680) styleMask: NSTitledWindowMask
                                           backing: NSBackingStoreBuffered defer: NO];
       [win setReleasedWhenClosed: NO];
       [win setContentView: root];
@@ -146,7 +151,7 @@ main(void)
       NSColor *key = [[NSColorList colorListNamed: @"System"] colorWithKey: @"placeholderTextColor"];
       printf("     placeholderTextColor %s alpha %.2f\n", [hex(rgb(key)) UTF8String], key ? [rgb(key) alphaComponent] : 0.0);
       check(key != nil, @"key: the System list has placeholderTextColor");
-      for (NSString *ident in @[ @"field", @"search", @"tokens", @"area" ])
+      for (NSString *ident in @[ @"field", @"search", @"tokens", @"area", @"tokens-bar", @"tokens-sheet" ])
         is(@"Cromatica", ident, key ?: [NSColor disabledControlTextColor], need);
       is(@"Cromatica", @"off", [NSColor disabledControlTextColor], 0);
       is(@"Cromatica", @"own", mine, 0);
