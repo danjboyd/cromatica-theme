@@ -13,3 +13,11 @@ Changes in Cromatica Sans 1.0 (2026-12-18):
   never clashes with an installed Alegreya Sans. Outlines, spacing, kerning
   and all other features are unchanged.
 Styles: Regular, Italic, Medium, Medium Italic, Bold, Bold Italic.
+
+Changes (2027-01-01):
+- The space (U+0020) and no-break space (U+00A0) are 200 units wide in
+  every style, where Alegreya Sans has 133-165. At 13-15 pt and 100%
+  GNUstep rounds those to 2 px, and words ran together (most visibly in
+  bold: "Needs you", "running, 1 queued"); at 200 they are 3 px. Made with
+  theme/tools/widen-space.py, which changes only those two advance widths
+  and the checksums. Outlines, kerning and all other spacing are unchanged.
