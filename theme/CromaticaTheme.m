@@ -3525,26 +3525,36 @@ static BOOL croTableSelectionInactive = NO;
   NSRectFill(NSMakeRect(NSMinX(cellFrame) + 6, floor(NSMidY(cellFrame)), NSWidth(cellFrame) - 12, 1));
 }
 
-/* A box's own background-color, as Trellis keeps it (TRNode.style
- * otherDeclarations, public from 0.14): "#rgb", "#rrggbb", "#rrggbbaa",
- * "rgb(r, g, b)" or "rgba(r, g, b, a)". nil for anything else (a name, an
- * unresolved var(), a system colour): the caller then leaves it to Trellis. */
+/* A CSS colour as a pack or an app writes it: "#rgb", "#rrggbb",
+ * "#rrggbbaa", "rgb(r, g, b)", "rgba(r, g, b, a)", or
+ * "-tr-system(key[, fallback])", which is read as Trellis reads it: the
+ * System colour list's colour for that key (the theme's, so it follows
+ * light, dark and high contrast), else the fallback. nil for anything
+ * else (a name, an unresolved var()). */
 static NSColor *
-croBoxBackground(NSView *view)
+croCSSColour(NSString *s)
 {
-  id node, style;
-  NSDictionary *d;
-  NSString *s;
   unsigned v = 0;
   float c[4] = { 0, 0, 0, 1 };
 
-  if (![view respondsToSelector: @selector(node)] || (node = [view performSelector: @selector(node)]) == nil
-      || ![node respondsToSelector: @selector(style)] || (style = [node performSelector: @selector(style)]) == nil
-      || ![style respondsToSelector: @selector(otherDeclarations)])
-    return nil;
-  d = [style performSelector: @selector(otherDeclarations)];
-  s = [[d objectForKey: @"background-color"] stringByTrimmingCharactersInSet:
-         [NSCharacterSet whitespaceCharacterSet]];
+  s = [s stringByTrimmingCharactersInSet: [NSCharacterSet whitespaceCharacterSet]];
+  if ([[s lowercaseString] hasPrefix: @"-tr-system("] && [s hasSuffix: @")"])
+    {
+      NSCharacterSet *ws = [NSCharacterSet whitespaceCharacterSet];
+      NSString *inner = [s substringWithRange: NSMakeRange(11, [s length] - 12)];
+      NSRange comma = [inner rangeOfString: @","];
+      NSString *key = [(comma.location == NSNotFound ? inner : [inner substringToIndex: comma.location])
+                        stringByTrimmingCharactersInSet: ws];
+      NSString *fallback = comma.location == NSNotFound ? nil
+        : [inner substringFromIndex: NSMaxRange(comma)];
+      NSColor *col = [key length] ? [[NSColorList colorListNamed: @"System"] colorWithKey: key] : nil;
+
+      if (col == nil && [key length])
+        col = [[[GSTheme theme] colors] colorWithKey: key];
+      if (col != nil)
+        return col;
+      return [fallback length] ? croCSSColour(fallback) : nil;
+    }
   if ([s hasPrefix: @"#"])
     {
       NSString *h = [s substringFromIndex: 1];
@@ -3589,6 +3599,22 @@ croBoxBackground(NSView *view)
   else
     return nil;
   return [NSColor colorWithCalibratedRed: c[0] green: c[1] blue: c[2] alpha: c[3]];
+}
+
+/* A box's own background-color, as Trellis keeps it (TRNode.style
+ * otherDeclarations, public from 0.14), with var()s already put in; nil
+ * when it isn't a colour croCSSColour reads: the caller then leaves it to
+ * Trellis. */
+static NSColor *
+croBoxBackground(NSView *view)
+{
+  id node, style;
+
+  if (![view respondsToSelector: @selector(node)] || (node = [view performSelector: @selector(node)]) == nil
+      || ![node respondsToSelector: @selector(style)] || (style = [node performSelector: @selector(style)]) == nil
+      || ![style respondsToSelector: @selector(otherDeclarations)])
+    return nil;
+  return croCSSColour([[style performSelector: @selector(otherDeclarations)] objectForKey: @"background-color"]);
 }
 
 /* SUR-02 for a colour that is none of Cromatica's families (an app's own,
